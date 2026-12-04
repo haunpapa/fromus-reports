@@ -37,6 +37,26 @@ def test_self_referential_counter_lines_are_not_counted():
     assert all("누적" not in o["text"] for o in p["occurrences"])
 
 
+def test_counter_clause_is_stripped_but_real_action_still_counts():
+    from hublib.aggregate import aggregate
+    agg = aggregate([_report("2026-12-02", actions=[
+        "상한가 친 전선주 다음 날 아침 추격매수 금지 — 공부한 종목을 나눠 모으는 게 먼저예요. "
+        "'추격매수 자제'는 누적 122회 강조됐어요(KB 12/1 집계 기준)",
+        "사이드카 걸린 날의 강세주 따라 사기 금지 — '추격매수 자제'는 누적 120회 강조됐습니다(KB 11/27 집계 기준)",
+    ])])
+    p = _prin(agg, "추격매수")
+    assert p["count"] == 1 and p["applied"] == 1          # 둘째 줄은 카운터 절에만 키워드가 있었다
+    assert p["occurrences"][0]["text"].startswith("상한가 친 전선주")
+    assert "누적" not in p["occurrences"][0]["text"]
+
+
+def test_strip_self_ref_keeps_non_counter_clauses():
+    from hublib.config import strip_self_ref
+    t = "음봉 날만 분할매수 — 대표님 기준이에요. '분할매수·적립'은 누적 238회 강조됐어요(KB 12/2 집계 기준)"
+    assert strip_self_ref(t) == "음봉 날만 분할매수 — 대표님 기준이에요."
+    assert strip_self_ref("현금 비중 20% 유지") == "현금 비중 20% 유지"
+
+
 def test_emphasis_and_applied_are_split_by_source():
     from hublib.aggregate import aggregate
     agg = aggregate([_report("2026-12-03",

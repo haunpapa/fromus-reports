@@ -2,7 +2,7 @@
 """프롬어스 허브 빌더 — 리포트 집계·검색 인덱스."""
 import datetime, json
 from hublib.config import (PRINCIPLE_APPLIED_SRC, PRINCIPLE_BUCKETS, PRINCIPLE_EMPHASIS_SRC, PRINCIPLE_SELF_REF,
-                            STOCK_STOPWORDS, THEME_KEYS, is_supply_card, is_ticker_stock, supply_tag)
+                            STOCK_STOPWORDS, THEME_KEYS, is_supply_card, is_ticker_stock, strip_self_ref, supply_tag)
 from hublib.parse import expand_stock_names, normalize_stock, parse_num, parse_target_prices, sector_theme, split_stock_token
 
 
@@ -206,7 +206,9 @@ def aggregate(reports, window_days=31):
                      for i in r["insights"] for k in i["key_messages"]]
             for text, src in pool:
                 if text and PRINCIPLE_SELF_REF.search(text):
-                    continue   # 리포트가 스스로 쓴 '누적 N회 … 집계 기준' 문장 — 다시 세면 카운터가 부푼다
+                    # 리포트가 스스로 쓴 '누적 N회 … 집계 기준' 절은 떼고 센다 — 그대로 세면 카운터가 부풀고,
+                    # 줄째 버리면 앞쪽의 진짜 실천 문장까지 빠진다
+                    text = strip_self_ref(text)
                 if text and any(k in text for k in keys):
                     occ.append({"date": label, "rtype": r["type"], "id": r["id"],
                                 "text": text[:200], "source": src})

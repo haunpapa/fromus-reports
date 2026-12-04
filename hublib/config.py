@@ -130,6 +130,13 @@ def is_ticker_stock(name):
 # 리포트가 스스로 쓴 원칙 카운터 문장("'분할매수'는 누적 238회 강조(KB 12/2 집계 기준)") — 원칙 집계에서 제외.
 # 넣으면 매일 자기 문장이 다시 세어져 카운터가 부푼다 (2026-12-04 점검: 분할매수 241회 중 43회가 자기 인용).
 PRINCIPLE_SELF_REF = re.compile(r"누적\s*\d+\s*회|집계\s*기준")
+_CLAUSE_SPLIT = re.compile(r"(?<=[.!?])\s+|\s+[—–]\s+")
+
+def strip_self_ref(text):
+    """카운터 문장만 떼어 낸 본문. 체크리스트 한 줄('… 따라 사기 금지 — '추격매수 자제'는 누적 122회 …')에서
+    앞쪽 실천 문장은 남기고 뒤쪽 카운터 절만 지운다 — 남은 문장에 원칙 키워드가 있으면 그대로 집계한다."""
+    parts = [p for p in _CLAUSE_SPLIT.split(text or "") if p.strip()]
+    return " — ".join(p.strip() for p in parts if not PRINCIPLE_SELF_REF.search(p))
 # 출처별 이원 집계: 강조 = 섹션 03 발언·핵심메시지·주간전략 / 적용 = 체크리스트(섹션 06)
 PRINCIPLE_EMPHASIS_SRC = ("대표님", "핵심메시지", "주간전략")
 PRINCIPLE_APPLIED_SRC = ("체크리스트",)
