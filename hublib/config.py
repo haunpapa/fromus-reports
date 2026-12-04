@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """프롬어스 허브 빌더 — 공통 상수·타소노미·시간 헬퍼."""
 import datetime
+import re
 
 
 KST = datetime.timezone(datetime.timedelta(hours=9), "KST")
@@ -25,6 +26,7 @@ STOCK_ALIASES = {
     "팔란티어": "팔란티어", "오라클": "오라클", "테슬라": "테슬라",
     "마이크론": "마이크론", "샌디스크": "샌디스크", "키옥시아": "키옥시아",
     "네이버": "네이버", "기아": "기아",
+    "lselectric": "LS일렉트릭", "ls일렉트릭": "LS일렉트릭",
 }
 
 STOCK_STOPWORDS = {
@@ -111,6 +113,26 @@ def supply_tag(name):
            "사모펀드" if "사모펀드" in n else "기관" if "기관" in n else "기관")
     where = "코스닥" if "코스닥" in n else "코스피" if "코스피" in n else ""
     return f"{who} 순매수{(' · ' + where) if where else ''}"
+
+# 오버뷰 티커(.extra-market .ticker-item) 중 종목이 아닌 것 — 지수·금리·환율·원자재·코인·시장 통계.
+# 2026-10~12 발행본의 티커 이름 240종으로 맞춤. 새 지표 표기가 생기면 여기에 한 단어 추가.
+TICKER_NON_STOCK = re.compile(
+    r"KOSPI|KOSDAQ|KRX|코스피|코스닥|선물|거래대금|USD|KRW|원/달러|달러\s*(?:인덱스|지수)|WTI|Brent|브렌트|"
+    r"국고|국채|KTB|US\s*\d+Y|미\s*\d+년물|회사채|기준금리|나스닥|다우|S&P|러셀|필라|VIX|닛케이|니케이|"
+    r"항셍|상해|대만|DAX|보베스파|정제마진|비트코인|BTC|ETH|이더리움|장중|시가|\d{1,2}:\d{2}",
+    re.I)
+
+def is_ticker_stock(name):
+    """오버뷰 티커 이름이 종목(ETF 포함)인지 — 지수·금리·환율 등 시장 지표면 False."""
+    n = (name or "").strip()
+    return len(n) >= 2 and not TICKER_NON_STOCK.search(n)
+
+# 리포트가 스스로 쓴 원칙 카운터 문장("'분할매수'는 누적 238회 강조(KB 12/2 집계 기준)") — 원칙 집계에서 제외.
+# 넣으면 매일 자기 문장이 다시 세어져 카운터가 부푼다 (2026-12-04 점검: 분할매수 241회 중 43회가 자기 인용).
+PRINCIPLE_SELF_REF = re.compile(r"누적\s*\d+\s*회|집계\s*기준")
+# 출처별 이원 집계: 강조 = 섹션 03 발언·핵심메시지·주간전략 / 적용 = 체크리스트(섹션 06)
+PRINCIPLE_EMPHASIS_SRC = ("대표님", "핵심메시지", "주간전략")
+PRINCIPLE_APPLIED_SRC = ("체크리스트",)
 
 PRINCIPLE_BUCKETS = [
     ("현금은 총알 — 변동성 대비 현금 비중 확보", "💵", ("총알", "현금 비중", "현금(", "현금은", "예비 총알", "현금 확보")),
