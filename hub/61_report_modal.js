@@ -1,25 +1,9 @@
-/* ═══════════ V3.1: 원문 리포트 모달 ═══════════ */
-const REPORT_BY_ID={}; (D.reports||[]).forEach(r=>{ if(r.id) REPORT_BY_ID[r.id]=r; });
-const RM={modal:$('#reportModal'),frame:$('#rmFrame'),title:$('#rmTitle'),open:$('#rmOpen'),
-  jump:$('#rmJump'),load:$('#rmLoad')};
-let rmQuery='', rmHit=null, rmBodyOverflow='';
+/* 원문 리포트 — 화면을 떠나지 않고 열어 해당 부분으로 이동한다. 휴대폰 뒤로 가기로 닫힌다 */
+const RM = {modal: $('#reportModal'), title: $('#rmTitle'), open: $('#rmOpen'), body: $('#rmBody'), load: $('#rmLoad')};
+let rmFocusBack = null;
 
-function rmKindLabel(id){const r=REPORT_BY_ID[id]; if(!r)return '원문 리포트';
-  return r.type==='weekly'?'주간 리포트':'데일리 리포트';}
-function deriveQuery(el){
-  const pick=(sel,c)=>{const n=c&&c.querySelector(sel);return n?n.textContent.trim():'';};
-  let c;
-  if(c=el.closest('.strow')) return pick('.strow-name',c);
-  if(c=el.closest('.scard'))  return pick('.scard-name',c);
-  if(c=el.closest('.evcard')) return pick('.et',c);
-  if(c=el.closest('.gcard'))  return pick('.gterm',c);
-  if(c=el.closest('.stl-item')) return pick('.stl-head',c)||pick('.stl-quote',c);
-  if(c=el.closest('.core-meta')){const n=c.parentElement&&c.parentElement.querySelector('.core-name'); if(n)return n.textContent.trim();}
-  if(c=el.closest('.mention')) {const sp=c.querySelector('span:last-child'); if(sp)return sp.textContent.replace('원문↗','').trim();}
-  return '';
-}
 function highlightInFrame(doc, q){
-  rmHit=null; if(!doc||!doc.body||!q) return false;
+  if(!doc||!doc.body||!q) return false;
   const norm=s=>(s||'').replace(/\s+/g,'').toLowerCase();
   const STOP=new Set(['ai','ess','etf','tp','per','pbr','roe','it','us','상승','하락','기대','전망','대표','대표님','관련','종목','오늘','이번','시장','코스피','코스닥','지수','발표','예정','분석','공유','뉴스','이슈']);
   const full=norm(q);
@@ -43,96 +27,52 @@ function highlightInFrame(doc, q){
   });
   if(!best || bestScore<14) return false;            // 충분히 분명할 때만 점프(아니면 맨 위에서 열림)
   const el=best.parentElement; if(!el) return false;
-  rmHit=el;
   const prevBg=el.style.backgroundColor;
   el.style.transition='background-color .35s'; el.style.backgroundColor='rgba(245,200,80,.55)'; el.style.borderRadius='4px';
   try{el.scrollIntoView({behavior:'smooth',block:'center'});}catch(_){el.scrollIntoView();}
   setTimeout(()=>{ el.style.backgroundColor=prevBg||''; }, 2800);
   return true;
 }
-let rmFrameBusy=false;
-RM.frame.addEventListener('load',()=>{
+function showReport(id, q){
+  const r = REPORTS.get(id); if(!r || RM.modal.classList.contains('open')) return;
+  rmFocusBack = document.activeElement;
+  RM.title.textContent = `${fmtDay(r.sort_date)} ${r.type === 'weekly' ? '위클리' : '데일리'} 리포트`;
+  RM.open.href = r.file;
+  RM.load.hidden = false;
+  const frame = document.createElement('iframe');              // 열 때마다 새로 만든다 — src 를 바꾸면 뒤로 가기 기록이 하나 더 쌓인다
+  frame.className = 'rmodal-frame'; frame.title = '원문 리포트'; frame.src = r.file;
+  frame.addEventListener('load', () => {
+    RM.load.hidden = true;
+    try{ if(q) highlightInFrame(frame.contentDocument, q); }catch(e){ /* 다른 출처면 위치 찾기만 건너뛴다 */ }
+  });
+  RM.body.append(frame);
+  RM.modal.classList.add('open'); document.body.classList.add('locked');
+  $('#rmClose').focus();
+}
+function openReport(id, q){
+  if(!REPORTS.has(id)) return;
+  history.pushState({report: id, q: q || ''}, '');
+  showReport(id, q);
+}
+function hideReport(){
   if(!RM.modal.classList.contains('open')) return;
-  if((RM.frame.getAttribute('src')||'')==='about:blank') return;
-  RM.load.classList.add('hide');
-  // 같은 출처(깃허브 페이지)면 내부 접근 가능 → 해당 부분으로 스크롤
-  try{
-    const doc=RM.frame.contentDocument;
-    const found=rmQuery?highlightInFrame(doc,rmQuery):false;
-    RM.jump.classList.toggle('show',!!found);
-  }catch(e){ RM.jump.classList.remove('show'); }
-  rmFrameBusy=false;
-});
-function openReport(id,q){
-  const file=FILE[id]; if(!file)return;
-  rmQuery=q||''; rmHit=null;
-  const r=REPORT_BY_ID[id];
-  $('.rmodal-kind').textContent=rmKindLabel(id);
-  RM.title.innerHTML=r?`${esc(r.headline||file)}<span class="rm-date">${esc(fmtDate(r.date))}</span>`:esc(file);
-  RM.open.href=file;
-  RM.jump.classList.remove('show');
-  RM.load.classList.remove('hide');
-  rmFrameBusy=true;
-  RM.frame.setAttribute('src',file);
-  RM.modal.classList.add('open');
-  rmBodyOverflow=document.body.style.overflow; document.body.style.overflow='hidden';
-  const sp=$('#searchPanel'); if(sp)sp.classList.remove('open');
+  RM.modal.classList.remove('open'); document.body.classList.remove('locked');
+  $$('iframe', RM.body).forEach(f => f.remove());
+  if(rmFocusBack && rmFocusBack.isConnected) rmFocusBack.focus({preventScroll: true});
 }
 function closeReport(){
-  if(!RM.modal.classList.contains('open'))return;
-  RM.modal.classList.remove('open');
-  setTimeout(()=>{ if(!RM.modal.classList.contains('open')) RM.frame.setAttribute('src','about:blank'); },220);
-  document.body.style.overflow=rmBodyOverflow||'';
-  rmHit=null; rmQuery='';
+  const pushed = history.state && history.state.report;
+  hideReport();
+  if(pushed) history.back();
 }
-RM.jump.addEventListener('click',()=>{ if(rmHit){try{rmHit.scrollIntoView({behavior:'smooth',block:'center'});}catch(_){}}
-  else if(rmQuery){try{highlightInFrame(RM.frame.contentDocument,rmQuery);}catch(_){}}});
-$$('[data-rclose]').forEach(el=>el.addEventListener('click',closeReport));
-// ── 채팅 모달 (별도 컨테이너; RM/openReport/closeReport 재사용 금지) ──
-let cmBodyOverflow='';
-function openChatModal(stockName, kind, idx){
-  loadChunk('stockchat').then(()=>_openChatModal(stockName, kind, idx))
-    .catch(()=>_openChatModal(stockName, kind, idx));   // 실패해도 코어에 실린 앞부분(idx<3)은 열린다
-}
-function _openChatModal(stockName, kind, idx){
-  const arr = chatArr(stockName, kind);
-  const m = arr[idx]; if(!m) return;
-  $('#cmTitle').innerHTML = `${esc(stockName)} <span class="rm-date">${esc(fmtDate(m.date))} · ${esc(m.sharer||'')} · ${esc(m.stance||'')}</span>`;
-  const co = (m.co_stocks||[]).map(n=>`<span class="tag" data-stock="${esc(n)}">${esc(n)}</span>`).join('');
-  const s = STOCK_BY_NAME[stockName]||{};
-  const tl = ((s.chat&&s.chat.opinions)||[]).filter(o=>o.sharer===m.sharer)
-    .map(o=>`<div style="font-size:11.5px;color:var(--text-3)">· ${esc(fmtDate(o.date))} ${esc(o.stance||'')} — ${esc((o.snippet||'').slice(0,60))}</div>`).join('');
-  const news = ((s.chat&&s.chat.news)||[]).slice(0,4)
-    .map(n=>`<div style="font-size:11.5px"><span class="md">${esc(fmtDate(n.date))}</span> ${esc(n.title)} <a class="src" href="${esc(safeHref(n.url))}" target="_blank" rel="noopener">${esc(n.outlet||'열기')}↗</a></div>`).join('');
-  $('#cmBody').innerHTML = `
-    <div style="background:var(--surface-2);border-radius:8px;padding:12px;line-height:1.6;font-size:13px;white-space:pre-wrap">${esc(m.full||m.snippet||'')}</div>
-    ${co?`<div style="font-size:11px;font-weight:700;color:var(--text-3);margin-top:12px">함께 언급 종목</div><div>${co}</div>`:''}
-    ${tl?`<div style="font-size:11px;font-weight:700;color:var(--text-3);margin-top:12px">${esc(m.sharer||'')} · ${esc(stockName)} 발언 타임라인</div>${tl}`:''}
-    ${news?`<div style="font-size:11px;font-weight:700;color:var(--text-3);margin-top:12px">관련 뉴스</div>${news}`:''}`;
-  $('#chatModal').classList.add('open');
-  cmBodyOverflow=document.body.style.overflow; document.body.style.overflow='hidden';
-}
-function closeChatModal(){
-  const cm=$('#chatModal'); if(!cm.classList.contains('open'))return;
-  cm.classList.remove('open');
-  document.body.style.overflow=cmBodyOverflow||'';
-}
-$$('[data-cmclose]').forEach(el=>el.addEventListener('click',closeChatModal));
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('#chatModal').classList.contains('open')){e.stopPropagation();closeChatModal();} },true);
-// 멘션 클릭 → 모달 (data-chat-idx 가진 항목)
-document.addEventListener('click',e=>{
-  const row=e.target.closest('.chat-clk'); if(!row) return;
-  if(e.target.closest('a')) return;  // 내부 링크는 그대로
-  openChatModal(row.dataset.chatStock, row.dataset.chatKind, +row.dataset.chatIdx);
-});
-/* 전역: 모든 원문 링크/검색결과 클릭을 모달로 가로채기 (새 탭 단축키는 허용) */
-document.addEventListener('click',e=>{
-  const a=e.target.closest('[data-report]'); if(!a)return;
-  if(e.metaKey||e.ctrlKey||e.shiftKey||e.button===1) return; // 새 탭/창은 그대로
+/* 뒤로 가면 닫히고, 앞으로 가거나 새로고침하면 보던 원문이 다시 열린다 */
+function syncReport(){ const s = history.state; if(s && s.report) showReport(s.report, s.q); else hideReport(); }
+window.addEventListener('popstate', syncReport);
+$$('[data-rclose]').forEach(el => el.addEventListener('click', closeReport));
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && RM.modal.classList.contains('open')) closeReport(); });
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-report]');
+  if(!a || e.metaKey || e.ctrlKey || e.shiftKey || !REPORTS.has(a.dataset.report)) return;    // 새 탭으로 여는 단축키는 그대로
   e.preventDefault();
-  openReport(a.dataset.report, a.dataset.q || deriveQuery(a));
+  openReport(a.dataset.report, a.dataset.q);
 });
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&RM.modal.classList.contains('open')){e.stopPropagation();closeReport();} },true);
-
-
-

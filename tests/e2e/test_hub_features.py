@@ -1,172 +1,313 @@
 # -*- coding: utf-8 -*-
-"""Track B 기능 스모크 — 모바일 내비·검색 2.0·종목 상세·홈 카드·검증 코호트.
+"""허브 기능 — 할 일 체크·종목 담기·종목 기록·찾기·일정·복습·원문 열기. 회원이 실제로 하는 일을 그대로 해 본다."""
+import json
 
-Track A 가 만드는 새 필드(whats_new·aliases·verify.report 등)가 없는 빌드에서는
-해당 단언을 skip 하거나 '없으면 없어야 한다'로 대칭 검증한다."""
 import pytest
 
 pytest.importorskip("playwright")
 
-from tests.e2e.test_hub_smoke import _boot   # noqa: E402
+from tests.e2e.test_hub_smoke import boot, hold, loaded, without_sw   # noqa: E402
+
+STOCK = "삼성전자"
 
 
-# ───────────────────────── Task 2: 모바일 내비 ─────────────────────────
-
-def test_mobile_bottom_nav_has_five_plus_more(page, site_url):
-    page.set_viewport_size({"width": 375, "height": 812})
-    _boot(page, site_url, "#stocks")            # 홈이 아닌 탭에서 더보기를 눌러도 탭이 바뀌면 안 된다
-    visible = page.evaluate("[...document.querySelectorAll('#bnav .tab')].filter(b=>b.offsetParent!==null).length")
-    assert visible == 5
-    page.click("#bnavMore")
-    page.wait_for_selector("#bsheet.open", timeout=5000)
-    assert "active" in (page.get_attribute("#view-stocks", "class") or ""), "더보기가 showTab(undefined) 로 홈으로 튐"
-    page.click('#bsheet .tab[data-tab="glossary"]')
-    page.wait_for_function("document.querySelector('#view-glossary').classList.contains('active')", timeout=10000)
-    assert page.evaluate("document.querySelector('#bsheet').classList.contains('open')") is False
-    assert "active" in page.get_attribute("#bnavMore", "class")
+def _seed(page, **store):
+    """화면을 열기 전 localStorage 를 채운다(새로고침 때는 덮어쓰지 않는다)."""
+    page.add_init_script(f"for (const [k, v] of Object.entries({json.dumps(store, ensure_ascii=False)})) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);")
 
 
-def test_mobile_search_sheet_opens_and_closes(page, site_url):
-    page.set_viewport_size({"width": 375, "height": 812})
-    _boot(page, site_url)
-    page.click("#q")
-    page.wait_for_selector("body.search-open", timeout=5000)
-    page.fill("#q", "반도체")
-    page.wait_for_selector("#searchPanel.open .sr", timeout=15000)
-    # 기하 확인 — 클래스만 붙고 55px 띠에 갇히는 회귀를 잡는다 (.topbar 가 전체화면 층이어야 한다)
-    box = page.evaluate("(r=>({h:r.height,t:r.top}))(document.querySelector('.topbar').getBoundingClientRect())")
-    assert box["t"] == 0 and box["h"] >= 700, box
-    panel = page.evaluate("document.querySelector('#searchPanel').getBoundingClientRect().height")
-    assert panel > 200, "결과 패널이 보이는 높이로 펼쳐져야 한다"
-    assert page.evaluate("getComputedStyle(document.querySelector('#bnav')).display") == "none"
-    page.click("#qClose")
-    page.wait_for_function("!document.body.classList.contains('search-open')", timeout=5000)
+def _store(page, key):
+    return page.evaluate("k => JSON.parse(localStorage.getItem(k))", key)
 
 
-# ───────────────────────── Task 3: 검색 2.0 ─────────────────────────
+# ── 오늘 ──
 
-def test_search_alias_pins_stock_card(page, site_url):
-    _boot(page, site_url)
-    has_alias = page.evaluate(
-        "!!(window.DATA.build && window.DATA.build.aliases && window.DATA.build.aliases['하닉']"
-        " && (window.DATA.stocks||[]).some(s=>s.name==='SK하이닉스'))")
-    if not has_alias:
-        pytest.skip("aliases 없는 빌드이거나 SK하이닉스 미수록")
-    page.fill("#q", "하닉")
-    page.wait_for_selector("#searchPanel.open .sr-pin", timeout=15000)
-    assert "SK하이닉스" in page.inner_text("#searchPanel .sr-pin")
-
-
-def test_search_source_and_period_filters(page, site_url):
-    _boot(page, site_url)
-    page.fill("#q", "반도체")
-    page.wait_for_selector("#searchPanel.open .sr", timeout=15000)
-    has_chat = page.evaluate("(window.DATA.search||[]).some(i=>i.source==='chat')")
-    if has_chat:
-        page.click('#searchPanel .sp-src[data-src="chat"]')
-        # 핀 카드(.sr-pin)의 '종목' 은 제외 — .sr 안의 종류 배지만 본다
-        page.wait_for_function(
-            "[...document.querySelectorAll('#searchPanel .sr .sr-kind')].every(k=>/채팅/.test(k.textContent))",
-            timeout=5000)
-        # 칩을 눌러 패널을 다시 그려도 열린 채로 남아야 한다 (document 의 '바깥 클릭' 핸들러가 닫아버리던 회귀)
-        assert page.locator("#searchPanel.open").is_visible()
-    page.click('#searchPanel .sp-period[data-period="7"]')
-    page.wait_for_timeout(300)
-    assert page.locator("#searchPanel .sp-period.on").get_attribute("data-period") == "7"
+def test_done_checkbox_survives_reload(page, site_url):
+    boot(page, site_url)
+    if not page.evaluate("DATA.report.actions.do.length"):
+        pytest.skip("오늘 리포트에 할 일이 없다")
+    page.check(".todo input >> nth=0")
+    assert "1개 했어요" in page.locator("#doneTally").inner_text() or "모두" in page.locator("#doneTally").inner_text()
+    page.reload()
+    page.wait_for_selector(".todo input")
+    assert page.is_checked(".todo input >> nth=0")
 
 
-def test_recent_queries_shown_on_empty_focus(page, site_url):
-    _boot(page, site_url)
-    page.fill("#q", "반도체")
-    page.wait_for_selector("#searchPanel.open .sr", timeout=15000)
-    page.click("#searchPanel button.sr >> nth=0")     # a.sr(채팅뉴스)은 새 탭을 열므로 button 만
+def test_flow_switches_investor_and_matches_data(page, site_url):
+    boot(page, site_url)
+    streak = page.evaluate("DATA.flow.streak")
+    if not streak:
+        pytest.skip("수급표가 없는 기간")
+    if streak["days"] > 1:
+        assert f"외국인 {streak['days']}일째" in page.locator(".flow-title").inner_text()
+    assert page.locator(".flow-plot .bar").count() == page.evaluate("DATA.flow.days.length")
+    page.click('[data-who="기관"]')
+    assert page.locator(".flow-title").inner_text().startswith("기관")
+    page.hover(".flow-plot .bar >> nth=-1")
+    assert "원" in page.locator("#flowTip").inner_text() or "없음" in page.locator("#flowTip").inner_text()
+
+
+def test_broken_storage_does_not_break_the_screen(page, site_url):
+    """예전 버전이나 다른 도구가 남긴 이상한 값."""
+    _seed(page, **{"fu-watch": '{"a":1}', "fu-done": "[]", "fu-quiz": "not json", "fu-recent-q": "5"})
+    errors = boot(page, site_url)
+    for menu in ("mine", "find", "review"):
+        page.click(f'#nav a[data-nav="{menu}"]')
+        page.wait_for_function("m => document.querySelector('#view-' + m).innerText.length > 60", arg=menu)
+    assert errors == [], errors
+
+
+def test_ongoing_event_reads_the_same_on_both_screens(page, site_url):
+    boot(page, site_url)
+    page.evaluate("""() => { const day = n => new Date(Date.now() + 9 * 36e5 + n * 864e5).toISOString().slice(0, 10);
+      DATA.agenda.events = [{date: day(-2), end: day(1), until: false, items: ['G20 정상회의'], desc: '', id: ''}]; renderToday(); renderAgenda(); }""")
+    assert page.locator(".next .dday").inner_text() == "진행 중" == page.locator(".event .dday").text_content()
+
+
+# ── 내 종목 ──
+
+def test_watchlist_from_the_old_hub_is_kept(page, site_url):
+    _seed(page, **{"fu-watch": json.dumps([f"stock:{STOCK}", "sector:반도체"])})
+    boot(page, site_url, "#mine")
+    assert page.locator("#mineList .name").all_inner_texts() == [STOCK]
+    page.click(f'#mineList [data-watch="{STOCK}"]')
+    assert _store(page, "fu-watch") == ["sector:반도체"], "예전 섹터 항목은 지우지 않는다"
+
+
+def test_stock_saved_under_an_old_name_keeps_its_record(page, site_url):
+    """예전 허브는 '삼성SDS'로 담았다. 지금 이름의 기록으로 이어지고, 빼기도 된다."""
+    _seed(page, **{"fu-watch": json.dumps(["stock:하닉", "stock:SK하이닉스", "sector:반도체"])})
+    boot(page, site_url, "#mine")
+    assert page.locator("#mineList .name").all_inner_texts() == ["SK하이닉스"]
+    page.click('#mineList [data-watch="SK하이닉스"]')
+    assert _store(page, "fu-watch") == ["sector:반도체"]
+
+
+def test_add_stock_by_nickname_then_see_it_today(page, site_url):
+    boot(page, site_url, "#mine")
+    page.fill("#addStock", "하닉")
+    page.click('#suggest [data-watch="SK하이닉스"]')
+    assert _store(page, "fu-watch") == ["stock:SK하이닉스"]
+    page.click('#nav a[data-nav="today"]')
+    page.wait_for_selector("#myNews .row")
+    assert "SK하이닉스" in page.locator("#myNews .row").first.inner_text()
+    page.wait_for_function("/원/.test(document.querySelector('#myNews .row-q').innerText)", timeout=10000)
+
+
+def test_stock_page_rows_filters_and_paging(page, site_url):
+    errors = boot(page, site_url, "#stocks/하닉")
+    page.wait_for_selector("#stockRows .entry", timeout=15000)
+    assert page.locator("#view-stock h1").inner_text() == "SK하이닉스"
+    shown = page.locator("#stockRows .entry").count()
+    page.click("#moreRows")
+    assert page.locator("#stockRows .entry").count() > shown
+    page.click('[data-kind="chat"]')
+    assert page.locator("#stockRows .src").count() == 0, "채팅 기록에는 원문 리포트가 없다"
+    assert errors == [], errors
+
+
+def test_every_stock_is_found_in_its_shard(page, site_url):
+    """화면(JS)과 빌드(Python)의 조각 나누기 계산이 같아야 한다."""
+    boot(page, site_url)
+    missing = page.evaluate("""async () => {
+      const shards = {}; for (const c of SHARDS) shards[c] = await loadChunk('stock' + c) || {};
+      return DATA.stocks.map(s => s.n).filter(n => !shards[shardOf(n)][n]); }""")
+    assert missing == []
+
+
+def test_unknown_stock_explains_and_does_not_run_html(page, site_url):
+    errors = boot(page, site_url, "#stock/<img src=x onerror=window.pwned=1>")
+    page.wait_for_selector("#view-stock .empty")
+    assert page.evaluate("window.pwned") is None and errors == []
+
+
+# ── 늦게 온 데이터 ──
+
+def test_late_quotes_do_not_move_the_reader(page, site_url):
+    page.set_viewport_size({"width": 375, "height": 700})
+    without_sw(page)
+    _seed(page, **{"fu-watch": json.dumps([f"stock:{STOCK}"])})
+    release = hold(page, "**/kb.quotes.*")
+    boot(page, site_url)
+    page.evaluate("window.scrollTo(0, 600)")
+    release()
+    page.wait_for_function("QUOTES !== null", timeout=10000)
+    page.wait_for_timeout(200)
+    assert page.evaluate("window.scrollY") > 500, "읽던 자리에서 맨 위로 튀었다"
+
+
+def test_late_stock_does_not_replace_the_one_being_read(page, site_url):
+    without_sw(page)
+    boot(page, site_url)
+    other = page.evaluate("n => DATA.stocks.map(s => s.n).find(x => shardOf(x) !== shardOf(n))", STOCK)
+    release = hold(page, f"**/kb.stock{page.evaluate('n => shardOf(n)', STOCK)}.*")
+    page.evaluate("n => { location.hash = stockHref(n); }", STOCK)
+    page.wait_for_selector("#view-stock .loading")
+    page.evaluate("n => { location.hash = stockHref(n); }", other)
+    page.wait_for_selector("#stockRows .entry", timeout=15000)
+    release()
+    page.wait_for_function("n => loadChunk('stock' + shardOf(n)).then(() => true)", arg=STOCK)
+    page.wait_for_timeout(200)
+    assert page.locator("#view-stock h1").inner_text() == other and page.evaluate("stockState.name") == other
+
+
+def test_back_returns_to_the_place_that_was_read(page, site_url):
+    page.set_viewport_size({"width": 375, "height": 700})
+    boot(page, site_url, f"#stock/{STOCK}")
+    page.wait_for_selector("#stockRows .entry", timeout=15000)
+    page.click('#nav a[data-nav="agenda"]')
+    page.click('#nav a[data-nav="agenda"]')                 # 지금 화면의 메뉴를 한 번 더 — 뒤로 가기 위치를 망가뜨리면 안 된다
+    page.go_back()
+    page.wait_for_selector("#view-stock.active #stockRows .entry")
+    page.evaluate("window.scrollTo(0, 900)")
+    page.click('#nav a[data-nav="agenda"]')
+    page.wait_for_selector("#view-agenda.active")
+    page.click('#nav a[data-nav="agenda"]')
+    page.go_back()
+    page.wait_for_selector("#view-stock.active #stockRows .entry")
+    page.wait_for_function("window.scrollY > 800", timeout=5000)
+
+
+# ── 원문 ──
+
+def test_source_opens_in_place_and_back_closes_it(page, site_url):
+    boot(page, site_url, f"#stock/{STOCK}")
+    page.wait_for_selector("#stockRows [data-report]", timeout=15000)
+    page.locator("#stockRows [data-report]").first.click()
+    page.wait_for_selector("#reportModal.open iframe")
+    page.go_back()
+    page.wait_for_selector("#reportModal:not(.open)", state="attached")
+    assert page.locator("#view-stock.active").count() == 1 and page.locator("#rmBody iframe").count() == 0
+    page.locator("#stockRows [data-report]").first.click()
+    page.wait_for_selector("#reportModal.open iframe")
     page.keyboard.press("Escape")
+    page.wait_for_selector("#reportModal:not(.open)", state="attached")
+    assert page.locator("#view-stock.active").count() == 1
+
+
+def test_forward_reopens_the_source(page, site_url):
+    boot(page, site_url, f"#stock/{STOCK}")
+    page.wait_for_selector("#stockRows [data-report]", timeout=15000)
+    page.locator("#stockRows [data-report]").first.click()
+    page.wait_for_selector("#reportModal.open iframe")
+    page.go_back()
+    page.wait_for_selector("#reportModal:not(.open)", state="attached")
+    page.go_forward()
+    page.wait_for_selector("#reportModal.open iframe", timeout=5000)
+    page.reload()
+    page.wait_for_selector("#reportModal.open iframe", timeout=15000)
+    page.click("#rmClose")
+    page.wait_for_selector("#reportModal:not(.open)", state="attached")
+    assert page.locator("#view-stock.active").count() == 1
+
+
+# ── 찾기 ──
+
+def test_leaving_right_after_typing_keeps_the_new_address(page, site_url):
+    boot(page, site_url, "#find")
+    page.evaluate("""() => { const q = document.querySelector('#q'); q.value = '금리'; q.dispatchEvent(new Event('input')); location.hash = '#agenda'; }""")
+    page.wait_for_timeout(500)
+    assert page.evaluate("location.hash") == "#agenda" and page.locator("#view-agenda.active").count() == 1
+
+
+def test_old_records_failure_is_said_plainly(page, site_url):
+    without_sw(page)
+    page.route("**/kb.findold.*", lambda r: r.abort())
+    boot(page, site_url, "#find/금리")
+    page.wait_for_function("document.querySelector('#findScope').innerText.includes('불러오지 못했습니다')", timeout=10000)
+    page.click('[data-fkind="용어"]')
+    scope = page.locator("#findScope").inner_text()
+    assert "불러오지 못했습니다" in scope and "불러오는 중" not in scope
+
+
+def test_find_filters_highlights_and_keeps_address(page, site_url):
+    errors = boot(page, site_url, "#find")
+    assert page.locator("#findResults [data-report]").count() > 0, "빈 검색창에는 최근 리포트를 보인다"
+    page.fill("#q", "금리")
+    page.wait_for_selector("#findResults .entry mark", timeout=15000)
+    page.click('[data-fkind="용어"]')
+    page.wait_for_function("[...document.querySelectorAll('#findResults .hits .entry-by')].every(e => e.innerText.includes('용어 풀이'))")
+    page.keyboard.press("Enter")
+    assert page.evaluate("decodeURIComponent(location.hash)") == "#find/금리"
+    assert errors == [], errors
+
+
+def test_find_results_are_newest_first_and_include_old_records(page, site_url):
+    boot(page, site_url, "#find/삼성전자")
+    page.wait_for_function("findAll && document.querySelectorAll('#findResults .entry').length", timeout=20000)
+    dates = page.evaluate("searchFind('삼성전자', 'all').map(i => i.d)")
+    assert dates == sorted(dates, reverse=True) and loaded(page, "findold")
+    assert page.locator('#findResults .chip[href^="#stock/"]').count() == 1
+
+
+def test_find_without_match_says_so(page, site_url):
+    boot(page, site_url, "#find/존재하지않는낱말쀍")
+    page.wait_for_selector("#findResults .empty", timeout=20000)
+
+
+def test_find_remembers_recent_words(page, site_url):
+    boot(page, site_url, "#find")
+    page.fill("#q", "환율")
+    page.press("#q", "Enter")
+    page.wait_for_selector("#findResults .entry", timeout=15000)
     page.fill("#q", "")
-    page.click("#q")
-    page.wait_for_selector("#searchPanel .sp-recent", timeout=5000)
-    assert "반도체" in page.inner_text("#searchPanel .sp-recent")
+    page.wait_for_selector("#findResults .chip")
+    assert page.locator("#findResults .chip").first.inner_text() == "환율"
 
 
-# ───────────────────────── Task 4: 종목 상세 뷰 ─────────────────────────
+# ── 일정 ──
 
-def test_stock_detail_route(page, site_url):
-    _boot(page, site_url)
-    first = page.evaluate("window.DATA.stocks[0].name")
-    page.goto(site_url + "hub.html#stock/" + first)
-    page.wait_for_selector("#view-stock.active .sd-head", timeout=15000)
-    assert first in page.inner_text("#view-stock .sd-head")
-    assert page.locator("#view-stock .sd-mentions .mention").count() >= 1
-
-
-def test_stock_chip_opens_detail(page, site_url):
-    _boot(page, site_url)
-    page.click("#view-home [data-stock] >> nth=0")
-    page.wait_for_selector("#view-stock.active .sd-head", timeout=15000)
-    assert page.evaluate("location.hash").startswith("#stock/")
-
-
-def test_mobile_search_select_keeps_stock_detail(page, site_url):
-    """모바일 검색 시트에서 종목 핀을 선택하면 history.back() 없이 상세 뷰가 유지돼야 한다."""
-    page.set_viewport_size({"width": 375, "height": 812})
-    _boot(page, site_url)
-    first = page.evaluate("window.DATA.stocks[0].name")
-    page.click("#q")
-    page.fill("#q", first)
-    page.wait_for_selector("#searchPanel.open .sr-pin", timeout=15000)
-    page.click("#searchPanel .sr-pin")
-    page.wait_for_timeout(400)
-    assert page.locator("#view-stock.active .sd-head").count() == 1
-    assert page.evaluate("location.hash").startswith("#stock/")
-    assert page.evaluate("document.body.classList.contains('search-open')") is False
+def test_past_events_disappear_as_days_pass(page, site_url):
+    """빌드가 며칠 멈춰도 지난 일정이 '다가오는 일정'으로 남지 않는다."""
+    boot(page, site_url, "#agenda")
+    events = page.evaluate("DATA.agenda.events")
+    if not events:
+        pytest.skip("일정 없음")
+    last = max(e["end"] or e["date"] for e in events)
+    page.clock.set_fixed_time(f"{last}T03:00:00Z")
+    page.evaluate("renderAgenda()")
+    assert page.locator(".event").count() == sum((e["end"] or e["date"]) >= last for e in events)
+    page.clock.set_fixed_time("2099-01-01T00:00:00Z")
+    page.evaluate("renderAgenda()")
+    assert page.locator(".event").count() == 0 and page.locator("#view-agenda .empty").count() == 1
 
 
-# ───────────────────── Task 5: 홈 What's new · AI 데일리 ─────────────────────
+# ── 복습 ──
 
-def test_whats_new_card_matches_data(page, site_url):
-    _boot(page, site_url)
-    # diff 객체는 있어도 다섯 배열이 전부 빈 날이 있다 → '내용이 있을 때만' 카드
-    has = page.evaluate(
-        "(w=>!!w && ['new_stocks','surging','new_calls','new_targets','new_reports']"
-        ".some(k=>(w[k]||[]).length))(window.DATA.whats_new)")
-    assert page.locator("#whatsNew").count() == (1 if has else 0)
-    if has:
-        assert page.locator("#whatsNew [data-stock], #whatsNew [data-go], #whatsNew [data-report]").count() >= 1
-
-
-def test_ai_daily_lines_when_present(page, site_url):
-    _boot(page, site_url)
-    has = page.evaluate("!!(window.DATA.ai_digest && window.DATA.ai_digest.daily && (window.DATA.ai_digest.daily.lines||[]).length)")
-    assert page.locator(".brf-ai").count() == (1 if has else 0)
-
-
-# ───────────────────── Task 6: 검증 탭 코호트·테마·분포 ─────────────────────
-
-def test_verify_cohort_toggle_and_histogram(page, site_url):
-    _boot(page, site_url)
-    if not page.evaluate("typeof verifyOn==='function' && verifyOn()"):
-        pytest.skip("verify 비활성 또는 숨김(VERIFY_TAB_HIDDEN)")
-    page.goto(site_url + "hub.html#verify")
-    page.wait_for_selector("#view-verify .v-score", timeout=15000)
-    assert page.locator("#vHist").count() == 1
-    has_rep = page.evaluate("!!(window.DATA.verify.report && window.DATA.verify.report.enabled)")
-    assert page.locator("#vCohort").count() == (1 if has_rep else 0)
-    if has_rep:
-        page.click('#vCohort button[data-cohort="report"]')
-        page.wait_for_selector("#vThemes", timeout=5000)
-        if page.evaluate("(window.DATA.verify.themes||[]).length"):
-            assert page.locator("#vThemes .v-row").count() >= 1
-        assert "리포트" in page.inner_text("#view-verify .sec-sub")
+def test_wrong_answer_comes_back_until_solved(page, site_url):
+    errors = boot(page, site_url, "#review")
+    page.wait_for_selector(".pick")
+    assert page.is_disabled('[data-round="wrong"]')
+    page.click('[data-round="latest"]')
+    answer = page.evaluate("round.items[0].answer")
+    page.click(f'[data-choice="{0 if answer else 1}"]')
+    assert "틀렸습니다" in page.locator(".answer").inner_text()
+    page.click("[data-quit]")
+    page.click('[data-round="wrong"]')
+    page.click(f'[data-choice="{answer}"]')
+    page.click("[data-next]")
+    assert "1문제를 맞혔습니다" in page.locator("#view-review h1").inner_text()
+    page.click("[data-quit]")
+    assert page.is_disabled('[data-round="wrong"]') and errors == []
 
 
-def test_verify_tab_hidden_when_flag_set(page, site_url):
-    """검증 탭은 일단 숨김 — 탭 버튼 3곳 display:none, #verify 딥링크는 홈으로, 홈 카드의 '검증 탭 →' 링크도 없어야 한다.
-    플래그가 없으면 ReferenceError 로 실패한다 — 플래그 자체가 계약이다."""
-    _boot(page, site_url, "#verify")
-    if not page.evaluate("VERIFY_TAB_HIDDEN"):
-        pytest.skip("검증 탭 활성(VERIFY_TAB_HIDDEN=false)")
-    assert page.evaluate(
-        "[...document.querySelectorAll('.tab[data-tab=\"verify\"]')].length >= 2 && "
-        "[...document.querySelectorAll('.tab[data-tab=\"verify\"]')].every(b=>getComputedStyle(b).display==='none')")
-    assert page.locator("#view-home.active").count() == 1, "#verify 는 홈으로 보내야 한다"
-    assert page.evaluate("document.querySelector('#view-verify').innerHTML.length") == 0
-    assert page.evaluate("document.querySelectorAll('#view-home [data-go=\"verify\"]').length") == 0, "홈에 죽은 '검증 탭 →' 링크"
+# ── 공통 ──
+
+def test_theme_choice_is_remembered(page, site_url):
+    boot(page, site_url)
+    before = page.get_attribute("html", "data-theme")
+    page.click("#themeBtn")
+    after = page.get_attribute("html", "data-theme")
+    page.reload()
+    page.wait_for_selector(".view.active > *")
+    assert before != after == page.get_attribute("html", "data-theme")
+
+
+def test_verify_screen_still_works_when_unhidden(page, site_url):
+    """숨김 결정(2026-08-23)은 유지하되, 켜면 바로 열리도록 코드가 살아 있는지 본다."""
+    boot(page, site_url)
+    has = page.evaluate("loadChunk('core').then(c => !!(c.verify && c.verify.enabled))")
+    if not has:
+        pytest.skip("검증 데이터 없는 빌드(VERIFY_SKIP)")
+    page.evaluate("renderVerifyView()")
+    page.wait_for_selector("#view-verify .v-score", state="attached", timeout=15000)

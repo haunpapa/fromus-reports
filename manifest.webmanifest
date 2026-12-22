@@ -1,12 +1,12 @@
 {
-  "name": "프롬어스 Knowledge Hub",
-  "short_name": "From Us",
-  "description": "프롬어스 데일리/위클리 리포트 지식허브",
+  "name": "프롬어스 지식허브",
+  "short_name": "지식허브",
+  "description": "오늘 할 일, 내 종목 소식, 다가오는 일정을 모아 보여 줍니다",
   "start_url": "./hub.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0e0c09",
-  "theme_color": "#181410",
+  "background_color": "#faf9f5",
+  "theme_color": "#faf9f5",
   "icons": [
     {
       "src": "./icons/icon-192.png",

@@ -1,58 +1,63 @@
 # -*- coding: utf-8 -*-
-"""render 단계의 kb 분할·슬림화 — 순수 함수만. knowledge_base.json 은 건드리지 않고 출력(kb.*)만 줄인다.
+"""knowledge_base → 배포 청크. 순수 함수만 — 입력은 변경하지 않는다.
 
-계약: docs/superpowers/specs/2026-08-23-hub-improvement-design.md §3.3 C2
+today            첫 화면에서 받는 유일한 청크
+stocka ~ stockh  종목 상세 (stockbook.shard_of 로 고른다)
+quotes·find·findold·quiz  해당 화면을 열 때
+core·glossary    화면은 쓰지 않는다. fromus-report 스킬(kb_context.py)과 검증 탭이 읽는 집계 데이터
 """
 
-# 셸(hub/*.js)이 D.reports 에서 읽는 필드 전부 — FILE 맵·캘린더·커맨드팔레트·원문 모달 제목
 REPORT_FIELDS = ("type", "date", "id", "sort_date", "file", "headline", "subhead")
+NOT_IN_CORE = ("board", "glossary", "chat")
+WEEKLY_FIELDS = ("title", "summary", "risks")
 
 
 def slim_reports(reports):
-    """리포트 레코드를 셸이 쓰는 필드로만 투영한다. 원문은 reports/**/*.html 링크로 남아 있다."""
+    """원문은 reports/**/*.html 에 있으므로 목록 필드만 남긴다."""
     return [{k: r[k] for k in REPORT_FIELDS if k in r} for r in (reports or [])]
 
 
-CHAT_CORE_KEYS = ("build", "themes", "co_edges")          # 관계망·섹터 카드가 부트 직후 읽는 것
-CHAT_COUNT_KEYS = ("actions", "strategy", "targets", "qna", "news", "readings", "glossary")
-STOCK_CHAT_OPINIONS = 3        # 종목 행 펼침 시 바로 보이는 의견 수 (hub/22_stocks.js CHAT_INIT_OP 와 같아야 한다)
-STOCK_CHAT_NEWS = 4            # 같은 이유 (CHAT_INIT_NEWS)
+def _public_stock(stock):
+    """채팅 근거는 stock 조각에 있으므로 뺀다. 채팅에서만 나온 종목의 목표가는 싣지 않기로 했다(2026-08-23)."""
+    hidden = ("chat", "targets") if stock.get("chat_only") else ("chat",)
+    return {k: v for k, v in stock.items() if k not in hidden}
 
 
-def slim_stock_chat(chat):
-    """종목 chat 블록을 초기 표시분 + 전체 개수로 줄인다. 전체는 stockchat 청크에 있다."""
-    if not chat:
-        return None
-    ops = chat.get("opinions") or []
-    news = chat.get("news") or []
-    mkt = chat.get("market_news") or []
-    return {
-        "count": chat.get("count", 0), "signals": chat.get("signals", 0),
-        "stance": chat.get("stance") or {}, "targets": chat.get("targets") or [],
-        "opinions": ops[:STOCK_CHAT_OPINIONS], "news": news[:STOCK_CHAT_NEWS], "market_news": [],
-        "opinions_n": len(ops), "news_n": len(news), "market_news_n": len(mkt),
-    }
+def build_core(data):
+    core = {k: v for k, v in data.items() if k not in NOT_IN_CORE}
+    news = data.get("whats_new")
+    return {**core, "reports": slim_reports(data.get("reports")), "stocks": [_public_stock(s) for s in data.get("stocks") or []],
+            "whats_new": {k: v for k, v in news.items() if k != "new_targets"} if news else None}
 
 
 def split_payload(data):
-    """knowledge_base 전체 → (core, {chat, search, glossary, stockchat}). 입력은 변경하지 않는다."""
-    chat = data.get("chat") or None
-    stocks = data.get("stocks") or []
-    core = {k: v for k, v in data.items() if k not in ("search", "glossary")}
-    core["reports"] = slim_reports(data.get("reports"))
-    core["stocks"] = [({**s, "chat": slim_stock_chat(s["chat"])} if s.get("chat") else s) for s in stocks]
-    core["build"] = {**(data.get("build") or {}),
-                     "counts": {"glossary": len(data.get("glossary") or []),
-                                "search": len(data.get("search") or [])}}
-    if chat:
-        core["chat"] = {**{k: chat[k] for k in CHAT_CORE_KEYS if k in chat},
-                        "counts": {k: len(chat.get(k) or []) for k in CHAT_COUNT_KEYS}}
-    else:
-        core.pop("chat", None)
-    chunks = {
-        "chat": chat,
-        "search": data.get("search") or [],
-        "glossary": data.get("glossary") or [],
-        "stockchat": {s["name"]: s["chat"] for s in stocks if s.get("chat")},
-    }
-    return core, chunks
+    """→ {청크 이름: 내용}. 이름은 서비스워커(sw.js KB_RE)가 알아보는 소문자 영문이어야 한다."""
+    board = data["board"]
+    shards = {f"stock{letter}": detail for letter, detail in board["stocks"].items()}
+    return {"core": build_core(data), "glossary": data.get("glossary") or [], "today": board["today"], **shards,
+            "quotes": board["quotes"], "find": board["find"], "findold": board["findold"], "quiz": board["quiz"]}
+
+
+def _ai_view(digest, latest):
+    """오늘 화면에 붙일 AI 요약. 기준일이 최신 리포트와 다르면 싣지 않는다 — 지난 요약을 오늘 것처럼 보이지 않게."""
+    daily, weekly = digest.get("daily") or {}, digest.get("digest") or {}
+    fresh_week = weekly and (digest.get("range") or "").endswith(f"~{latest}")
+    return {**({"daily": daily["lines"]} if daily.get("date") == latest and daily.get("lines") else {}),
+            **({"weekly": {k: weekly[k] for k in WEEKLY_FIELDS if weekly.get(k)}} if fresh_week else {})}
+
+
+def _stock_with_ai(name, detail, reasons, neutral):
+    why = reasons.get(name)
+    return {**detail, "news": [n for n in detail["news"] if n["u"] not in neutral], **({"why": why} if why else {})}
+
+
+def attach_ai(data, digest):
+    """AI 요약·종목 이유를 화면 데이터에 붙이고, 투자와 무관하다고 분류된 뉴스를 뺀다. 요약이 없으면 그대로."""
+    if not digest:
+        return data
+    board, latest = data["board"], (data.get("build") or {}).get("to") or ""
+    reasons = digest.get("stock_reasons") or {}
+    neutral = {u for u, flag in (digest.get("news_flags") or {}).items() if flag == "neutral"}
+    stocks = {s: {n: _stock_with_ai(n, d, reasons, neutral) for n, d in shard.items()} for s, shard in board["stocks"].items()}
+    return {**data, "ai_digest": digest,
+            "board": {**board, "stocks": stocks, "today": {**board["today"], "ai": _ai_view(digest, latest)}}}
