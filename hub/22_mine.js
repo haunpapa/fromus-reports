@@ -23,7 +23,8 @@ function mineListHtml(){
 }
 function popularHtml(){
   const mine = new Set(watched()), rest = (D.stocks || []).filter(s => !mine.has(s.n));
-  return `<ul class="rows">${rest.slice(0, popularShown).map(s => stockRowHtml(s, {star: true})).join('')}</ul>
+  const note = mine.size ? '' : quoteNote();                       // 담은 종목이 있으면 그 목록 위에 이미 적혀 있다
+  return `${note ? `<p class="hint">${note}</p>` : ''}<ul class="rows">${rest.slice(0, popularShown).map(s => stockRowHtml(s, {star: true})).join('')}</ul>
     ${rest.length > popularShown ? `<button type="button" class="btn" id="morePopular">종목 더 보기</button>` : ''}`;
 }
 function drawMine(){ $('#mineList').innerHTML = mineListHtml(); $('#popular').innerHTML = popularHtml(); }

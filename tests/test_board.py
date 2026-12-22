@@ -37,7 +37,7 @@ def _daily(rid, flow=-4210, **kw):
 
 DAYS = ("2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21")
 QUOTES = {"asof": {"date": "2026-12-21", "intraday": False}, "kr": {"현대차": [300000, 15.2]}, "listed": 1,
-          "etf_asof": {"date": "2026-12-21", "intraday": False}, "etf": {}, "us": {"애플": [342.0, 1.2, "2026-12-21", "$"]}}
+          "etf_asof": {"date": "2026-12-21", "intraday": False}, "etf": {}, "us": {"애플": [342.0, 1.2, "2026-12-21", "$", False]}}
 
 
 def _board(reports=None, **kw):

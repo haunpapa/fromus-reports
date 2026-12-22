@@ -5,6 +5,8 @@ import json
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 KST = datetime.timezone(datetime.timedelta(hours=9))
 
@@ -78,24 +80,101 @@ def test_etf_failure_returns_empty(monkeypatch):
     assert quotes.fetch_etfs(datetime.datetime(2026, 12, 22, 11, 0, tzinfo=KST)) == NONE
 
 
-def test_foreign_quotes_from_close_history():
-    from hublib.quotes import last_changes
-    got = last_changes({"애플": [("2026-12-17", 200.0), ("2026-12-18", 205.5)], "신규": [("2026-12-18", 10.0)], "없음": []})
-    assert got == {"애플": [205.5, 2.75, "2026-12-18"]}
+def _bars(*bars, latest=None, prev=None):
+    return {"bars": list(bars), "latest": latest, "prev": prev}
 
 
-def test_foreign_quotes_carry_currency():
+def test_foreign_change_is_against_the_previous_bar():
+    from hublib.quotes import last_change
+    assert last_change(_bars(("2026-12-17", 200.0), ("2026-12-18", 205.5))) == [205.5, 2.75, "2026-12-18"]
+    assert last_change(_bars(("2026-12-18", 10.0))) == [10.0, None, "2026-12-18"], "견줄 전날이 없으면 등락률을 비운다"
+    assert last_change(_bars()) is None
+
+
+def test_blank_last_bar_is_filled_from_the_market_price():
+    """2026-12-23 새벽: 야후가 일본 종목의 12/22 줄을 비워 보내 하루 전 값으로 되돌아갔다"""
+    from hublib.quotes import last_change
+    kioxia = _bars(("2026-12-18", 9623.0), ("2026-12-21", 9296.0), ("2026-12-22", None), latest=("2026-12-22", 9150.0))
+    assert last_change(kioxia) == [9150.0, -1.57, "2026-12-22"]
+
+
+def test_blank_day_in_between_is_not_read_as_one_day_change():
+    from hublib.quotes import last_change
+    assert last_change(_bars(("2026-12-21", 9296.0), ("2026-12-22", None), ("2026-12-23", 9100.0))) == [9100.0, None, "2026-12-23"]
+
+
+def test_futures_use_the_previous_close_of_the_same_contract():
+    """2026-12-22: 구리의 지난 줄은 12월물, 오늘 줄은 3월물이라 내린 날이 +0.96% 로 나갔다"""
+    from hublib.quotes import last_change
+    assert last_change(_bars(("2026-12-22", 5.468), latest=("2026-12-22", 5.468), prev=5.4825)) == [5.47, -0.26, "2026-12-22"]
+
+
+class _FakeTicker:
+    asked = []
+
+    def __init__(self, ticker):
+        self.ticker = ticker
+
+    def history(self, period, interval, auto_adjust):
+        import pandas as pd
+        assert interval == "1d" and auto_adjust is False
+        _FakeTicker.asked.append((self.ticker, period))
+        if self.ticker == "BAD":
+            raise RuntimeError("no data")
+        rows = {"HG=F": [("2026-12-22", 5.468)], "285A.T": [("2026-12-21", 9296.0), ("2026-12-22", float("nan"))]}[self.ticker]
+        return pd.DataFrame({"Close": [c for _, c in rows]}, index=pd.to_datetime([d for d, _ in rows]))
+
+    def get_history_metadata(self):
+        import pandas as pd
+        return {"HG=F": {"regularMarketPrice": 5.468, "regularMarketTime": pd.Timestamp("2026-12-22 11:02", tz="America/New_York"), "chartPreviousClose": 5.4825},
+                "285A.T": {"regularMarketPrice": 9150.0, "regularMarketTime": pd.Timestamp("2026-12-22 15:30", tz="Asia/Tokyo"), "chartPreviousClose": 8820.0}}[self.ticker]
+
+
+def test_yahoo_answer_is_read_per_ticker(monkeypatch):
+    import types
+    from hublib import quotes
+    monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(Ticker=_FakeTicker))
+    monkeypatch.setattr(_FakeTicker, "asked", [])
+    got = quotes.fetch_foreign({"구리": "HG=F", "키옥시아": "285A.T", "없는종목": "BAD"}, _utc(22, 16, 15))
+    assert got == {"구리": [5.47, -0.26, "2026-12-22", "$", True], "키옥시아": [9150.0, -1.57, "2026-12-22", "¥", False]}, "한 종목이 실패해도 나머지는 싣는다"
+    assert ("HG=F", "1d") in _FakeTicker.asked and ("285A.T", "7d") in _FakeTicker.asked
+
+
+def _utc(day, h, m=0):
+    return datetime.datetime(2026, 12, day, h, m, tzinfo=datetime.timezone.utc)
+
+
+def test_foreign_quotes_carry_currency_and_state():
     from hublib.quotes import fetch_foreign
-    prices = {"AAPL": [("2026-12-18", 200.0), ("2026-12-21", 210.0)], "285A.T": [("2026-12-18", 1000.0), ("2026-12-21", 990.0)]}
-    got = fetch_foreign({"애플": "AAPL", "키옥시아": "285A.T"}, lambda _t: prices)
-    assert got == {"애플": [210.0, 5.0, "2026-12-21", "$"], "키옥시아": [990.0, -1.0, "2026-12-21", "¥"]}
+    prices = {"AAPL": _bars(("2026-12-21", 200.0), ("2026-12-22", 210.0)), "285A.T": _bars(("2026-12-18", 1000.0), ("2026-12-21", 990.0))}
+    tickers = {"애플": "AAPL", "키옥시아": "285A.T"}
+    got = fetch_foreign(tickers, _utc(22, 16), lambda _t: prices)
+    assert got == {"애플": [210.0, 5.0, "2026-12-22", "$", True], "키옥시아": [990.0, -1.0, "2026-12-21", "¥", False]}
+    assert fetch_foreign(tickers, _utc(23, 1), lambda _t: prices)["애플"][-1] is False, "아침 자동 갱신 때는 미국 장이 끝나 있다"
+
+
+@pytest.mark.parametrize("ticker, day, still_open, closed", [
+    ("NVDA", "2026-12-22", _utc(22, 21, 15), _utc(22, 21, 45)),              # 16:00 EST = 21:00 UTC, 확정까지 30분
+    ("285A.T", "2026-12-22", _utc(22, 6, 45), _utc(22, 7, 15)),              # 15:30 JST = 06:30 UTC
+    ("BTC-USD", "2026-12-22", _utc(22, 23, 59), _utc(23, 0, 45)),            # 하루가 UTC 자정에 끝난다
+    ("GC=F", "2026-12-22", _utc(23, 3), _utc(23, 5, 45)),                    # 야후 기준 뉴욕 자정
+])
+def test_each_market_closes_at_its_own_time(ticker, day, still_open, closed):
+    from hublib.quotes import is_closed
+    assert not is_closed(ticker, day, still_open) and is_closed(ticker, day, closed)
+
+
+def test_us_close_follows_daylight_saving():
+    from hublib.quotes import is_closed
+    at = datetime.datetime(2026, 7, 1, 20, 45, tzinfo=datetime.timezone.utc)      # 여름에는 20:00 UTC 에 끝난다
+    assert is_closed("NVDA", "2026-07-01", at) and not is_closed("NVDA", "2026-12-22", _utc(22, 20, 45))
 
 
 def test_foreign_failure_returns_empty(monkeypatch):
     from hublib import quotes
     def boom(_tickers):
         raise RuntimeError("network")
-    assert quotes.fetch_foreign({"애플": "AAPL"}, boom) == {}
+    assert quotes.fetch_foreign({"애플": "AAPL"}, _utc(22, 16), boom) == {}
 
 
 def test_foreign_tickers_come_from_chat_and_fixed_list():

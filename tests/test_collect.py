@@ -65,7 +65,7 @@ def test_quotes_carry_the_snapshot_date_and_state(monkeypatch):
     monkeypatch.delenv("QUOTES_SKIP", raising=False)
     monkeypatch.setattr(krx, "is_settled", lambda *_a: True)
     monkeypatch.setattr(quotes, "fetch_etfs", lambda _now: quotes.EMPTY)
-    monkeypatch.setattr(quotes, "fetch_foreign", lambda _t: {})
+    monkeypatch.setattr(quotes, "fetch_foreign", lambda _t, _now: {})
     snap = {"date": "2026-12-22", "rows": [{"name": "현대차", "close": 316000.0, "change_1d": 0.64}]}
     q = collect.fetch_quotes(snap, None, NameBook(["현대차"], fallback=False))
     assert q["asof"] == {"date": "2026-12-22", "intraday": False} and q["kr"] == {"현대차": [316000, 0.64]}

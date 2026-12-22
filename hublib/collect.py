@@ -134,7 +134,7 @@ def fetch_quotes(snap, chat, book):
         return quotes.build_quotes(quotes.EMPTY, quotes.EMPTY, {}, book)
     now = _now_kst()
     listing = {"rows": snap["rows"], "asof": quotes.as_of(snap["date"], krx.is_settled(snap, now))}
-    return quotes.build_quotes(listing, quotes.fetch_etfs(now), quotes.fetch_foreign(quotes.foreign_tickers(chat)), book)
+    return quotes.build_quotes(listing, quotes.fetch_etfs(now), quotes.fetch_foreign(quotes.foreign_tickers(chat), now), book)
 
 
 def collect(src=".", files=None, json_out="knowledge_base.json"):
