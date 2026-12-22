@@ -20,9 +20,7 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || { echo "[refresh] 리포 경로 오류"; exit 1; }
 
 echo "[refresh] 1/4 원격 동기화 (git pull)"
-git stash push -q -- .omc 2>/dev/null || true
 git pull --ff-only origin main 2>/dev/null || echo "[refresh]    pull 생략(로컬 상태로 진행)"
-git stash pop -q 2>/dev/null || true
 
 echo "[refresh] 2/4 chat_kb.json 재생성"
 python3 generator/update_archive.py "$@" < /dev/null || { echo "[refresh] 생성 실패 — 중단"; exit 1; }
