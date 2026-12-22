@@ -128,6 +128,47 @@ def test_failed_call_writes_sentinel_and_stops_after_max():
     assert calls["n"] == FAIL_MAX          # 이후 호출은 센티널이 흡수
 
 
+def test_call_error_never_locks_and_recovers_same_day():
+    """크레딧·키·통신 오류는 답을 못 받은 것이라 횟수에 넣지 않는다 — 고친 뒤 다음 빌드에서 바로 만들어져야 한다.
+    (2026-12-22: 크레딧 부족 3회로 위클리·데일리가 7일 잠겨, 충전해도 요약이 안 나왔다)"""
+    from hublib.ai_summary import AiCache, _cached_or_call, FAIL_MAX
+    cache = AiCache(path="/nonexistent/skip-load.json")
+
+    def broke(prompt, max_tokens):
+        raise RuntimeError("HTTP 400 invalid_request_error: Your credit balance is too low")
+
+    for _ in range(FAIL_MAX + 2):
+        assert _cached_or_call(cache, "k", "p", broke, 100, lambda d: d) is None
+    assert cache.get("k") is None
+    assert _cached_or_call(cache, "k", "p", lambda p, m: '{"text": "정상"}', 100, lambda d: d) == {"text": "정상"}
+
+
+def test_call_error_leaves_bad_answer_count_untouched():
+    from hublib.ai_summary import AiCache, _cached_or_call, _FAIL_KEY
+    cache = AiCache(path="/nonexistent/skip-load.json")
+    _cached_or_call(cache, "k", "p", lambda p, m: "깨진 응답", 100, lambda d: d)
+    before = cache.get("k")
+    assert before[_FAIL_KEY]["n"] == 1
+    _cached_or_call(cache, "k", "p", lambda p, m: (_ for _ in ()).throw(TimeoutError()), 100, lambda d: d)
+    assert cache.get("k") == before
+
+
+def test_answer_that_breaks_parse_still_counts():
+    """답은 왔는데 모양이 틀려 parse 가 예외를 내는 경우 — 돈을 낸 실패이므로 센다."""
+    from hublib.ai_summary import AiCache, _cached_or_call, _FAIL_KEY
+    cache = AiCache(path="/nonexistent/skip-load.json")
+    assert _cached_or_call(cache, "k", "p", lambda p, m: '{"a": 1}', 100, lambda d: d["없는키"]) is None
+    assert cache.get("k")[_FAIL_KEY]["n"] == 1
+
+
+def test_call_error_log_shows_the_reason(capsys):
+    from hublib.ai_summary import AiCache, _cached_or_call
+    msg = "HTTP 400 invalid_request_error: Your credit balance is too low to access the Anthropic API."
+    _cached_or_call(AiCache(path="/nonexistent/x.json"), "daily:2026-12-22", "p",
+                    lambda p, m: (_ for _ in ()).throw(RuntimeError(msg)), 100, lambda d: d)
+    assert msg in capsys.readouterr().out
+
+
 def test_success_after_failure_overwrites_sentinel():
     from hublib.ai_summary import AiCache, _cached_or_call
     cache = AiCache(path="/nonexistent/skip-load.json")
@@ -176,6 +217,20 @@ def test_stock_jobs_retries_key_with_fail_sentinel():
 def _news_kb(urls):
     return {"build": {"to": "2026-09-01"},
             "chat": {"news": [{"title": f"t{i}", "url": u} for i, u in enumerate(urls)]}}
+
+
+def test_news_batch_submit_error_log_shows_the_reason(capsys):
+    """CI 가 실제로 타는 배치 경로 — SDK 예외는 앞머리가 길어 80자에서 자르면 사유가 안 보였다."""
+    from hublib.ai_summary import AiCache, _run_news_flags
+    msg = ("Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', "
+           "'message': 'Your credit balance is too low to access the Anthropic API.'}}")
+
+    def submit(reqs):
+        raise RuntimeError(msg)
+
+    batch = {"submit": submit, "retrieve": lambda i: "", "results": lambda i: [], "model": "m", "effort": "medium"}
+    _run_news_flags(_news_kb(["https://a"]), AiCache(path="/nonexistent/x.json"), None, batch=batch)
+    assert "credit balance is too low" in capsys.readouterr().out
 
 
 def test_news_batch_submits_and_records_pending():

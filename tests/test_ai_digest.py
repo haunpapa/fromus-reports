@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""ai_digest CLI — Sonnet 5.5 전환: 요청 본문(effort)·max_tokens 여유·사용량 집계·캐시 버전. API 호출 없음."""
+"""ai_digest CLI — Sonnet 5.6 전환: 요청 본문(effort)·max_tokens 여유·사용량 집계·캐시 버전. API 호출 없음."""
 import importlib
 import json
 import os
@@ -21,12 +21,12 @@ def _kb():
 
 def test_request_body_carries_model_effort_and_prompt():
     import ai_digest
-    body = ai_digest.request_body("프롬프트", 500, model="claude-sonnet-5-5", effort="medium")
-    assert body["model"] == "claude-sonnet-5-5"
+    body = ai_digest.request_body("프롬프트", 500, model="claude-sonnet-5-6", effort="medium")
+    assert body["model"] == "claude-sonnet-5-6"
     assert body["max_tokens"] == 500
     assert body["output_config"] == {"effort": "medium"}
     assert body["messages"] == [{"role": "user", "content": "프롬프트"}]
-    assert "thinking" not in body          # Sonnet 5.5: thinking.disabled 는 400 — effort 로만 제어한다
+    assert "thinking" not in body          # Sonnet 5.6: thinking.disabled 는 400 — effort 로만 제어한다
 
 
 def test_default_model_and_effort_follow_env(monkeypatch):
@@ -35,7 +35,7 @@ def test_default_model_and_effort_follow_env(monkeypatch):
         monkeypatch.delenv("AI_DIGEST_MODEL", raising=False)
         monkeypatch.delenv("AI_DIGEST_EFFORT", raising=False)
         importlib.reload(ai_digest)
-        assert ai_digest.MODEL == "claude-sonnet-5-5"
+        assert ai_digest.MODEL == "claude-sonnet-5-6"
         assert ai_digest.EFFORT == "medium"
         monkeypatch.setenv("AI_DIGEST_MODEL", "model-x")
         monkeypatch.setenv("AI_DIGEST_EFFORT", "low")
@@ -50,13 +50,13 @@ def test_default_model_and_effort_follow_env(monkeypatch):
 def test_usage_summary_totals_and_flags():
     import ai_digest
     stats = [
-        {"model": "claude-sonnet-5-5", "input_tokens": 100, "output_tokens": 20, "stop_reason": "end_turn"},
-        {"model": "claude-sonnet-5-5", "input_tokens": 50, "output_tokens": 500, "stop_reason": "max_tokens"},
-        {"model": "claude-sonnet-5-5", "input_tokens": 10, "output_tokens": 0, "stop_reason": "refusal"},
+        {"model": "claude-sonnet-5-6", "input_tokens": 100, "output_tokens": 20, "stop_reason": "end_turn"},
+        {"model": "claude-sonnet-5-6", "input_tokens": 50, "output_tokens": 500, "stop_reason": "max_tokens"},
+        {"model": "claude-sonnet-5-6", "input_tokens": 10, "output_tokens": 0, "stop_reason": "refusal"},
     ]
     assert ai_digest.summarize_usage(stats) == {
         "calls": 3, "input_tokens": 160, "output_tokens": 520,
-        "truncated": 1, "refused": 1, "models": ["claude-sonnet-5-5"],
+        "truncated": 1, "refused": 1, "models": ["claude-sonnet-5-6"],
     }
     assert ai_digest.summarize_usage([]) == {
         "calls": 0, "input_tokens": 0, "output_tokens": 0, "truncated": 0, "refused": 0, "models": [],
@@ -65,10 +65,10 @@ def test_usage_summary_totals_and_flags():
 
 def test_usage_record_from_api_response():
     import ai_digest
-    res = {"model": "claude-sonnet-5-5-20260901", "stop_reason": "end_turn",
+    res = {"model": "claude-sonnet-5-6", "stop_reason": "end_turn",
            "usage": {"input_tokens": 7, "output_tokens": 3, "cache_read_input_tokens": 0},
            "content": [{"type": "thinking", "thinking": ""}, {"type": "text", "text": "{}"}]}
-    assert ai_digest.usage_record(res) == {"model": "claude-sonnet-5-5-20260901", "stop_reason": "end_turn",
+    assert ai_digest.usage_record(res) == {"model": "claude-sonnet-5-6", "stop_reason": "end_turn",
                                            "input_tokens": 7, "output_tokens": 3}
     assert ai_digest.usage_record({}) == {"model": "", "stop_reason": "", "input_tokens": 0, "output_tokens": 0}
 
@@ -76,10 +76,10 @@ def test_usage_record_from_api_response():
 def test_news_batch_requests_carry_effort_and_headroom():
     from hublib.ai_summary import NEWS_MAX_TOKENS, _news_batch_requests
     todo = [{"title": f"t{i}", "url": f"https://x/{i}"} for i in range(3)]
-    reqs, chunks = _news_batch_requests(todo, "claude-sonnet-5-5", chunk_size=2, effort="medium")
+    reqs, chunks = _news_batch_requests(todo, "claude-sonnet-5-6", chunk_size=2, effort="medium")
     assert [r["custom_id"] for r in reqs] == ["b0", "b1"]
     p = reqs[0]["params"]
-    assert p["model"] == "claude-sonnet-5-5"
+    assert p["model"] == "claude-sonnet-5-6"
     assert p["max_tokens"] == NEWS_MAX_TOKENS
     assert p["output_config"] == {"effort": "medium"}
     assert chunks == {"b0": ["https://x/0", "https://x/1"], "b1": ["https://x/2"]}
@@ -130,19 +130,19 @@ _MIXED = {"weekly:a~b": {"title": "old"}, "daily:2026-10-06": {"lines": ["x"]},
 def test_cache_model_change_drops_summaries_keeps_news_and_pending(tmp_path):
     from hublib.ai_summary import CACHE_VERSION, AiCache
     assert CACHE_VERSION == 1                       # 버전 범프로 전량 삭제하지 않는다(뉴스 2,980건 재분류 3주 소요)
-    p = tmp_path / "ai.json"; _write_cache(p, "claude-sonnet-4-6", _MIXED)
-    c = AiCache(str(p), model="claude-sonnet-5-5")
+    p = tmp_path / "ai.json"; _write_cache(p, "claude-sonnet-5-5", _MIXED)
+    c = AiCache(str(p), model="claude-sonnet-5-6")
     assert set(c.data) == {"news:https://x/1", "news:https://x/2", "__news_batch__"}
     assert c.dirty                                  # 마커 갱신을 저장해야 다음 빌드가 다시 지우지 않는다
     c.save()
     raw = json.loads(p.read_text(encoding="utf-8"))
-    assert raw["model"] == "claude-sonnet-5-5" and raw["v"] == CACHE_VERSION
+    assert raw["model"] == "claude-sonnet-5-6" and raw["v"] == CACHE_VERSION
 
 
 def test_cache_same_model_keeps_everything(tmp_path):
     from hublib.ai_summary import AiCache
-    p = tmp_path / "ai.json"; _write_cache(p, "claude-sonnet-5-5", _MIXED)
-    c = AiCache(str(p), model="claude-sonnet-5-5")
+    p = tmp_path / "ai.json"; _write_cache(p, "claude-sonnet-5-6", _MIXED)
+    c = AiCache(str(p), model="claude-sonnet-5-6")
     assert c.data == _MIXED and not c.dirty
 
 
@@ -150,15 +150,15 @@ def test_cache_legacy_file_without_model_marker_migrates_once(tmp_path):
     from hublib.ai_summary import AiCache
     p = tmp_path / "ai.json"
     p.write_text(json.dumps({"v": 1, "items": _MIXED}, ensure_ascii=False), encoding="utf-8")   # 4.6 시절 파일
-    c = AiCache(str(p), model="claude-sonnet-5-5")
+    c = AiCache(str(p), model="claude-sonnet-5-6")
     assert "weekly:a~b" not in c.data and c.data["news:https://x/1"] == "neutral"
     c.save()
-    assert AiCache(str(p), model="claude-sonnet-5-5").data == c.data      # 두 번째 로드는 그대로
+    assert AiCache(str(p), model="claude-sonnet-5-6").data == c.data      # 두 번째 로드는 그대로
 
 
 def test_cache_without_model_arg_is_unchanged_legacy_behavior(tmp_path):
     from hublib.ai_summary import AiCache
-    p = tmp_path / "ai.json"; _write_cache(p, "claude-sonnet-4-6", _MIXED)
+    p = tmp_path / "ai.json"; _write_cache(p, "claude-sonnet-5-5", _MIXED)
     assert AiCache(str(p)).data == _MIXED           # 테스트·오프라인 호출자(model 미지정)는 마이그레이션 안 함
 
 
@@ -188,6 +188,19 @@ def test_main_bails_exit0_on_invalid_effort(monkeypatch):
         importlib.reload(ai_digest)
 
 
+def test_main_bails_without_printing_malformed_key(monkeypatch, capsys):
+    """줄바꿈·비ASCII 가 섞인 키는 http 라이브러리 예외에 키 전체가 실려 로그에 찍힌다 — 호출 전에 멈춘다."""
+    import pytest
+    import ai_digest
+    for bad in ("sk-aaa\nbbb", "sk-aaa한글bbb"):
+        monkeypatch.setenv("ANTHROPIC_API_KEY", bad)
+        with pytest.raises(SystemExit) as e:
+            ai_digest.main()
+        out = capsys.readouterr()
+        assert e.value.code == 0 and "형식" in out.out
+        assert "aaa" not in out.out + out.err
+
+
 # ── 통합: 실제로 보내는 본문·블록 읽기·배치 SDK 형태 ──
 def test_make_call_sends_effort_body_and_reads_text_blocks(monkeypatch):
     import io
@@ -205,7 +218,7 @@ def test_make_call_sends_effort_body_and_reads_text_blocks(monkeypatch):
     def fake_urlopen(req, timeout):
         sent["body"] = json.loads(req.data.decode("utf-8"))
         sent["headers"] = {k.lower(): v for k, v in req.header_items()}
-        return _Resp(json.dumps({"model": "claude-sonnet-5-5", "stop_reason": "end_turn",
+        return _Resp(json.dumps({"model": "claude-sonnet-5-6", "stop_reason": "end_turn",
                                  "usage": {"input_tokens": 11, "output_tokens": 4},
                                  "content": [{"type": "thinking", "thinking": ""},
                                              {"type": "text", "text": '{"text":"ok"}'}]}).encode("utf-8"))
@@ -216,7 +229,47 @@ def test_make_call_sends_effort_body_and_reads_text_blocks(monkeypatch):
     assert sent["body"] == {"model": ai_digest.MODEL, "max_tokens": 500, "output_config": {"effort": ai_digest.EFFORT},
                             "messages": [{"role": "user", "content": "프롬프트"}]}
     assert sent["headers"]["x-api-key"] == "k" and sent["headers"]["anthropic-version"] == ai_digest.API_VERSION
-    assert stats == [{"model": "claude-sonnet-5-5", "stop_reason": "end_turn", "input_tokens": 11, "output_tokens": 4}]
+    assert stats == [{"model": "claude-sonnet-5-6", "stop_reason": "end_turn", "input_tokens": 11, "output_tokens": 4}]
+
+
+def _http_error(code, body):
+    import io
+    import urllib.error
+    return urllib.error.HTTPError("https://api.anthropic.com/v1/messages", code, "Bad Request", {}, io.BytesIO(body))
+
+
+def test_make_call_error_says_why(monkeypatch):
+    """오류 본문의 사유를 로그에 남긴다 — 'HTTP Error 400: Bad Request' 만으로는 크레딧 부족인지 알 수 없었다."""
+    import urllib.request
+    import pytest
+    import ai_digest
+    body = json.dumps({"type": "error", "error": {"type": "invalid_request_error",
+                                                  "message": "Your credit balance is too low"}}).encode("utf-8")
+
+    def fail(req, timeout):
+        raise _http_error(400, body)
+
+    monkeypatch.setattr(urllib.request, "urlopen", fail)
+    stats = []
+    with pytest.raises(RuntimeError) as e:
+        ai_digest.make_call("sk-secret", stats)("p", 100)
+    assert "400" in str(e.value) and "invalid_request_error" in str(e.value) and "credit balance is too low" in str(e.value)
+    assert "sk-secret" not in str(e.value) and stats == []
+
+
+def test_make_call_error_with_unreadable_body_keeps_status(monkeypatch):
+    import urllib.request
+    import pytest
+    import ai_digest
+
+    for body in (b"<html>bad gateway</html>", b"", b"[]", b'{"error": "x"}'):
+        def fail(req, timeout, body=body):
+            raise _http_error(502, body)
+
+        monkeypatch.setattr(urllib.request, "urlopen", fail)
+        with pytest.raises(RuntimeError) as e:
+            ai_digest.make_call("k", [])("p", 100)
+        assert "502" in str(e.value)
 
 
 def test_news_flags_pass_effort_into_batch_submit():
@@ -228,18 +281,18 @@ def test_news_flags_pass_effort_into_batch_submit():
         return "b1"
 
     batch = {"submit": submit, "retrieve": lambda i: "in_progress", "results": lambda i: [],
-             "model": "claude-sonnet-5-5", "effort": "medium"}
+             "model": "claude-sonnet-5-6", "effort": "medium"}
     _run_news_flags({"chat": {"news": [{"title": "t", "url": "https://a"}]}}, AiCache(path="/nonexistent/x.json"),
                     call=None, batch=batch)
     p = submitted["reqs"][0]["params"]
-    assert p["model"] == "claude-sonnet-5-5" and p["output_config"] == {"effort": "medium"}
+    assert p["model"] == "claude-sonnet-5-6" and p["output_config"] == {"effort": "medium"}
 
 
 def test_batch_results_read_sdk_message_shape_and_usage(monkeypatch):
     import types
     import ai_digest
     NS = types.SimpleNamespace
-    msg = NS(model="claude-sonnet-5-5", stop_reason="end_turn", usage=NS(input_tokens=5, output_tokens=2),
+    msg = NS(model="claude-sonnet-5-6", stop_reason="end_turn", usage=NS(input_tokens=5, output_tokens=2),
              content=[NS(type="thinking", thinking=""), NS(type="text", text='{"flags":{}}')])
     rows = [NS(custom_id="b0", result=NS(type="succeeded", message=msg)),
             NS(custom_id="b1", result=NS(type="errored", message=None))]
@@ -260,8 +313,8 @@ def test_batch_results_read_sdk_message_shape_and_usage(monkeypatch):
 
     monkeypatch.setitem(sys.modules, "anthropic", NS(Anthropic=_Anthropic))
     stats = []
-    ops = ai_digest.make_batch_ops("k", "claude-sonnet-5-5", "medium", stats)
-    assert ops["model"] == "claude-sonnet-5-5" and ops["effort"] == "medium"
+    ops = ai_digest.make_batch_ops("k", "claude-sonnet-5-6", "medium", stats)
+    assert ops["model"] == "claude-sonnet-5-6" and ops["effort"] == "medium"
     assert ops["submit"]([]) == "batch_x" and ops["retrieve"]("batch_x") == "ended"
     assert ops["results"]("batch_x") == [{"custom_id": "b0", "text": '{"flags":{}}'}]   # errored 행은 건너뛴다
-    assert stats == [{"model": "claude-sonnet-5-5", "stop_reason": "end_turn", "input_tokens": 5, "output_tokens": 2}]
+    assert stats == [{"model": "claude-sonnet-5-6", "stop_reason": "end_turn", "input_tokens": 5, "output_tokens": 2}]
