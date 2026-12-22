@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """프롬어스 허브 빌더 — 지수 시계열·시장 모멘텀(yfinance/KRX)."""
 import datetime, functools, os, subprocess, sys
-from hublib.config import _fmt_kst, _today_kst
+from hublib.config import _fmt_kst, _today_kst, talk_count
 
 
 INDEX_TICKERS = [("코스피", "^KS11"), ("코스닥", "^KQ11"), ("나스닥", "^IXIC")]
@@ -341,7 +341,7 @@ def enrich_market_momentum(agg, index_series):
     enriched = 0
     historical = 0
     stock_by_name = {s.get("name"): s for s in stocks}
-    candidates = sorted(stocks, key=lambda s: (-(s.get("count") or 0), s.get("name") or ""))[:max_n]
+    candidates = sorted(stocks, key=lambda s: (-talk_count(s), s.get("name") or ""))[:max_n]
 
     # 1단계: KRX 당일 스냅샷으로 넓은 커버리지 확보
     historical_candidates = []

@@ -6,6 +6,8 @@
 import json
 import os
 
+from hublib.config import talk_count, talk_mentions
+
 SURGE_MIN = 3        # 전일 대비 언급 +3 이상이면 '급증'
 SUMMARY_PATH = "build/kb_summary.json"
 
@@ -15,8 +17,10 @@ def summarize(data):
     b = data.get("build") or {}
     stocks = {}
     for s in data.get("stocks") or []:
-        ms = s.get("mentions") or []
-        stocks[s["name"]] = {"count": s.get("count") or 0,
+        ms = talk_mentions(s)
+        if s.get("ticker_count") and not ms and not s.get("has_chat"):
+            continue                                         # 시세 줄에만 나온 종목은 '새로 언급된 종목'이 아니다
+        stocks[s["name"]] = {"count": talk_count(s),
                              "last": max((m.get("sort_date") or m.get("date") or "" for m in ms), default="")}
     v = data.get("verify") or {}
     # set() — 원본에 완전 중복 레코드가 있다(같은 사람이 같은 날 같은 목표가를 반복 게시).

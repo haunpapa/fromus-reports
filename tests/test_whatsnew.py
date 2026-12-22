@@ -95,3 +95,12 @@ def test_diff_emits_each_new_target_once():
     }
     out = diff(prev, data)
     assert out["new_targets"] == [{"stock": "효성중공업", "value": "500", "unit": "만원", "date": "2026-08-03"}]
+
+
+def test_ticker_mentions_are_not_a_surge():
+    """티커 집계를 켠 첫날 엔비디아가 '0→19 급증'으로 실리지 않게 한다."""
+    from hublib.whatsnew import diff, summarize
+    old = {"build": {"to": "2026-12-21"}, "stocks": [{"name": "엔비디아", "count": 0, "has_chat": True, "mentions": []}]}
+    new = {"build": {"to": "2026-12-22"}, "stocks": [{"name": "엔비디아", "count": 19, "ticker_count": 19, "has_chat": True, "mentions": []}]}
+    out = diff(summarize(old), {**new, "stocks": [*new["stocks"], {"name": "EWY", "count": 1, "ticker_count": 1, "mentions": []}]})
+    assert out["surging"] == [] and out["new_stocks"] == []

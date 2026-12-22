@@ -57,6 +57,30 @@ def test_strip_self_ref_keeps_non_counter_clauses():
     assert strip_self_ref("현금 비중 20% 유지") == "현금 비중 20% 유지"
 
 
+def test_strip_self_ref_removes_the_whole_principle_name_with_a_dash():
+    """원칙 이름 안의 줄표에서 문장을 자르면 앞 토막('분할매수·적립)이 남아 다시 세어진다 (2026-12-17 리포트)."""
+    from hublib.aggregate import aggregate
+    from hublib.config import strip_self_ref
+    t = ("대장주는 볼린저밴드에서 멀어질 때부터 모아 가요. 지식허브 원칙 '분할매수·적립 — 타이밍 대신 기계적 매수'"
+         "(강조 93회 · 체크리스트 적용 144회, KB 12/16 집계 기준)와 같은 말이에요.")
+    assert strip_self_ref(t) == "대장주는 볼린저밴드에서 멀어질 때부터 모아 가요."
+    assert not [p for p in aggregate([_report("2026-12-17", quotes=[t])])["principles"] if p["principle"].startswith("분할매수")]
+
+
+def test_counter_sentence_without_the_source_note_is_also_removed():
+    """'집계 기준'이 마침표 뒤에 따로 적히면 카운터 문장만 남는다 (2026-09-11 리포트)."""
+    from hublib.config import strip_self_ref
+    t = ("흐름을 기억해요. '순환매 대비 — 다음 차례 섹터 미리 준비' 원칙은 리포트 112건에서 23회 강조됐는데, "
+         "오늘은 연도가 붙었습니다. KB 9/10 집계 기준")
+    assert strip_self_ref(t) == "흐름을 기억해요."
+
+
+def test_strip_self_ref_leaves_other_principle_names_intact():
+    from hublib.config import strip_self_ref
+    t = "'순환매 대비 — 다음 차례 섹터 미리 준비'를 기억해요. '추격매수 자제'는 누적 122회 강조됐어요"
+    assert strip_self_ref(t) == "'순환매 대비 — 다음 차례 섹터 미리 준비'를 기억해요."
+
+
 def test_emphasis_and_applied_are_split_by_source():
     from hublib.aggregate import aggregate
     agg = aggregate([_report("2026-12-03",
@@ -79,9 +103,11 @@ def test_last_seen_compares_dates_not_strings():
 def test_ticker_classifier_skips_indices_rates_fx():
     from hublib.config import is_ticker_stock
     for name in ("KOSPI", "KOSDAQ150 선물", "USD/KRW", "국고채 3년", "US 10Y", "회사채 AA−",
-                 "필라델피아 반도체", "닛케이225", "대만 가권", "WTI", "비트코인", "KOSPI 장중 고가", "거래대금"):
+                 "필라델피아 반도체", "닛케이225", "대만 가권", "WTI", "비트코인", "KOSPI 장중 고가", "거래대금",
+                 "원·달러", "원/100엔", "엔/달러", "엔·달러", "위안/달러", "상하이종합", "프로그램 차익", "프로그램 비차익"):
         assert not is_ticker_stock(name), name
-    for name in ("엔비디아", "AMD", "SK하이닉스", "KODEX 반도체레버리지", "KT&G", "S-Oil"):
+    for name in ("엔비디아", "AMD", "SK하이닉스", "KODEX 반도체레버리지", "KT&G", "S-Oil", "원익IPS", "달러트리",
+                 "다우기술", "다우데이타", "경동도시가스", "컴퍼니케이", "KODEX 코스닥150", "TIGER 미국S&P500"):
         assert is_ticker_stock(name), name
 
 
