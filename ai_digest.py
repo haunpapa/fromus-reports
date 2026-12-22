@@ -153,6 +153,8 @@ def main():
     key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     if not key:
         bail("ANTHROPIC_API_KEY 미설정")
+    if not (key.isascii() and key.isprintable()):      # 이런 키는 http 예외 메시지에 통째로 실려 로그에 찍힌다
+        bail("ANTHROPIC_API_KEY 형식 오류 — 줄바꿈이나 ASCII 가 아닌 문자가 섞여 있다")
     if EFFORT not in VALID_EFFORTS:
         bail(f"AI_DIGEST_EFFORT={EFFORT!r} 미지원 — {'|'.join(VALID_EFFORTS)} 중 하나")
     if not os.path.exists(KB_PATH):

@@ -188,6 +188,19 @@ def test_main_bails_exit0_on_invalid_effort(monkeypatch):
         importlib.reload(ai_digest)
 
 
+def test_main_bails_without_printing_malformed_key(monkeypatch, capsys):
+    """줄바꿈·비ASCII 가 섞인 키는 http 라이브러리 예외에 키 전체가 실려 로그에 찍힌다 — 호출 전에 멈춘다."""
+    import pytest
+    import ai_digest
+    for bad in ("sk-aaa\nbbb", "sk-aaa한글bbb"):
+        monkeypatch.setenv("ANTHROPIC_API_KEY", bad)
+        with pytest.raises(SystemExit) as e:
+            ai_digest.main()
+        out = capsys.readouterr()
+        assert e.value.code == 0 and "형식" in out.out
+        assert "aaa" not in out.out + out.err
+
+
 # ── 통합: 실제로 보내는 본문·블록 읽기·배치 SDK 형태 ──
 def test_make_call_sends_effort_body_and_reads_text_blocks(monkeypatch):
     import io

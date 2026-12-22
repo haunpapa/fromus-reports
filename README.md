@@ -187,7 +187,7 @@ E2E_SITE_DIR=. python -m pytest tests/e2e -q -n 4
 | `build/parse_cache.json` | 리포트 파싱 캐시 (CI 키 `parse-cache-`) |
 | `build/price_cache.json` | 검증 레이어 일봉 캐시 (CI 키 `price-cache-v1-`) |
 | `build/kb_summary.json` | what's new 의 전일 요약 (CI 키 `kb-summary-`) |
-| `build/ai_cache.json` | AI 증분 요약 캐시 (CI 키 `ai-cache-v1-`). 못 쓰는 답(형식 오류·거절·잘림)은 센티널로 남겨 3회 연속이면 7일간 재호출하지 않는다 — 크레딧·키·통신 오류는 세지 않고 다음 빌드에서 바로 다시 시도한다. 뉴스 배치의 pending 상태도 여기 둔다. 파일에 `model` 마커가 있어 `AI_DIGEST_MODEL` 이 바뀌면 위클리·데일리·종목 사유 키만 버리고(종목 사유는 빌드당 30개씩 재생성) 뉴스 플래그·pending 배치는 유지한다 |
+| `build/ai_cache.json` | AI 증분 요약 캐시 (CI 키 `ai-cache-v1-`). 못 쓰는 답(형식 오류·거절·잘림)은 센티널로 남겨 3회 연속이면 7일간 재호출하지 않는다 — 크레딧·키·통신 오류는 세지 않고 다음 빌드에서 바로 다시 시도한다(뉴스 분류 배치에는 이 횟수 제한이 없다). 뉴스 배치의 pending 상태도 여기 둔다. 파일에 `model` 마커가 있어 `AI_DIGEST_MODEL` 이 바뀌면 위클리·데일리·종목 사유 키만 버리고(종목 사유는 빌드당 30개씩 재생성) 뉴스 플래그·pending 배치는 유지한다 |
 | `build/health.md`·`build/report.md`·`build/e2e_timing.json` | 데이터 끊김 검사·kb 크기·E2E 타이밍 — CI Job Summary 로 출력 |
 
 ## 주의

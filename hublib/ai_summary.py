@@ -157,8 +157,9 @@ def _usable(hit):
 def _cached_or_call(cache, key, prompt, call, max_tokens, parse):
     """캐시 히트면 그대로. 못 쓰는 답(파싱 실패·거절·잘림)은 센티널로 캐시해 FAIL_MAX 회 이후 TTL 까지 재호출하지 않는다.
 
-    call 이 낸 예외(크레딧·키·한도·통신)는 답을 받지 못한 것이라 세지 않는다 — 같은 비용이 반복되지 않고,
-    세면 원인을 고친 뒤에도 7일간 요약이 비어 있게 된다(2026-12-22 크레딧 부족 때 실제로 그랬다).
+    call 이 낸 예외(크레딧·키·한도·통신)는 답을 받지 못한 것이라 세지 않는다 — 세면 원인을 고친 뒤에도
+    7일간 요약이 비어 있게 된다(2026-12-22 크레딧 부족 때 실제로 그랬다). 응답을 받다 끊긴 호출은 과금될 수 있지만
+    빌드당 호출 수가 정해져 있어(STOCK_JOBS_PER_RUN + 2) 비용이 불어나지 않는다.
 
     _run_stock_reasons 가 워커 스레드에서 부른다 — 센티널 cache.put 도 성공 put 과 같은
     단일 dict 연산(CPython)이라 스레드 안전성은 기존과 동일하다.
@@ -267,7 +268,7 @@ def _run_news_flags(kb, cache, call, batch=None):
                 d = parse_json(call(NEWS_PROMPT.format(ctx=_j(chunk)), NEWS_MAX_TOKENS))
                 return chunk, d.get("flags") if isinstance(d, dict) and isinstance(d.get("flags"), dict) else {}
             except Exception as e:
-                print(f"  ✗ AI news batch: {repr(e)[:80]}")
+                print(f"  ✗ AI news batch: {repr(e)[:LOG_ERROR_CHARS]}")
                 return chunk, {}
 
         with ThreadPoolExecutor(max_workers=AI_WORKERS) as ex:
@@ -290,7 +291,7 @@ def _run_news_flags(kb, cache, call, batch=None):
                 _apply_news_results(cache, batch["results"](pending["id"]), pending.get("chunks"))
                 cache.put(_PENDING_KEY, {})               # 수거 완료
         except Exception as e:
-            print(f"  ✗ 뉴스 배치 수거 실패: {repr(e)[:80]}")
+            print(f"  ✗ 뉴스 배치 수거 실패: {repr(e)[:LOG_ERROR_CHARS]}")
         left = cache.get(_PENDING_KEY)                    # 수거 성공이면 위에서 {} 로 비워져 이 블록은 건너뛴다
         if isinstance(left, dict) and left.get("id") and left.get("at"):
             try:
@@ -311,7 +312,7 @@ def _run_news_flags(kb, cache, call, batch=None):
             bid = batch["submit"](reqs)
             cache.put(_PENDING_KEY, {"id": bid, "at": datetime.date.today().isoformat(), "chunks": chunks})
         except Exception as e:
-            print(f"  ✗ 뉴스 배치 제출 실패: {repr(e)[:80]}")
+            print(f"  ✗ 뉴스 배치 제출 실패: {repr(e)[:LOG_ERROR_CHARS]}")
     return {n["url"]: "neutral" for n in ((kb.get("chat") or {}).get("news") or [])
             if n.get("url") and cache.get(f"news:{n['url']}") == "neutral"}
 
@@ -321,7 +322,7 @@ def _stage(fn, *args):
     try:
         return fn(*args)
     except Exception as e:
-        print(f"  ✗ AI 단계 {fn.__name__} 실패: {repr(e)[:80]}")
+        print(f"  ✗ AI 단계 {fn.__name__} 실패: {repr(e)[:LOG_ERROR_CHARS]}")
         return None
 
 

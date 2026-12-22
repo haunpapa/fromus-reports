@@ -219,6 +219,20 @@ def _news_kb(urls):
             "chat": {"news": [{"title": f"t{i}", "url": u} for i, u in enumerate(urls)]}}
 
 
+def test_news_batch_submit_error_log_shows_the_reason(capsys):
+    """CI 가 실제로 타는 배치 경로 — SDK 예외는 앞머리가 길어 80자에서 자르면 사유가 안 보였다."""
+    from hublib.ai_summary import AiCache, _run_news_flags
+    msg = ("Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', "
+           "'message': 'Your credit balance is too low to access the Anthropic API.'}}")
+
+    def submit(reqs):
+        raise RuntimeError(msg)
+
+    batch = {"submit": submit, "retrieve": lambda i: "", "results": lambda i: [], "model": "m", "effort": "medium"}
+    _run_news_flags(_news_kb(["https://a"]), AiCache(path="/nonexistent/x.json"), None, batch=batch)
+    assert "credit balance is too low" in capsys.readouterr().out
+
+
 def test_news_batch_submits_and_records_pending():
     """배치 경로: 미분류 뉴스를 제출하고 배치 id 를 캐시에 남긴다. 동기 호출은 하지 않는다."""
     from hublib.ai_summary import AiCache, _run_news_flags, _PENDING_KEY
