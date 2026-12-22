@@ -1014,9 +1014,156 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[
 }
 @media(max-width:360px){.market-stat-label span{display:none}}
 @media print{.cover-sub{font-size:11px}.archive-note,.market-strip-note{font-size:9.5px}}
-</style></head><body>
-
-
+</style><style id="board-figs">
+/* From Us v3.2 "조건 점수판 + 그림 + 자료 기준" — v3.1 위에 얹는 층. 그림 조각은 figs.py가 만든다 */
+.cover>.cond-board{grid-column:1/-1;grid-row:2}
+.cond-board{border-top:2px solid var(--color-border-emphasized);border-bottom:1px solid var(--color-border);padding:18px 0 14px;min-width:0}
+.cond-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:0 0 6px}
+.cond-head h2{font:600 21px/1.6 'Noto Serif KR',serif;letter-spacing:-.6px;color:var(--color-text-primary)}
+.cond-head p{font-size:14px;line-height:1.6;color:var(--color-text-secondary)}
+.cond-groups{display:grid;grid-template-columns:var(--cols,2fr 3fr);gap:0 28px}
+.cond-group{min-width:0}
+.cond-group h3{font-size:var(--text-supporting);font-weight:500;line-height:1.6;color:var(--color-text-supporting);padding:8px 0;border-bottom:1px solid var(--color-border)}
+.cond-group h3 b{font-weight:650;color:var(--color-text-primary);margin-right:8px}
+.cond-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:0 28px}
+.cond-row{padding:14px 0 10px;min-width:0;display:flex;flex-direction:column}
+.cond-top{display:flex;align-items:center;gap:10px}
+.cond-state{display:flex;align-items:center;gap:7px;font-size:14px;line-height:22px;font-weight:600;color:var(--color-text-supporting);white-space:nowrap}
+.cond-state:before{content:'';box-sizing:border-box;flex:0 0 auto;width:13px;height:13px;border-radius:50%;border:1.5px solid currentColor}
+.cond-row.met .cond-state{color:var(--color-text-on-mint)}
+.cond-row.met .cond-state:before{background:currentColor}
+.cond-row.due .cond-state:before{border-style:dotted;border-width:2px}
+.cond-row.miss .cond-state:before{background:linear-gradient(45deg,transparent 43%,currentColor 43%,currentColor 57%,transparent 57%)}
+.cond-name{font-size:15px;font-weight:650;line-height:1.55;color:var(--color-text-primary);word-break:keep-all;margin-top:3px}
+.cond-pic{height:84px;margin:8px 0 6px;display:flex;flex-direction:column;justify-content:center}
+.cond-now{font-size:var(--text-supporting);line-height:1.6;color:var(--color-text-secondary);word-break:keep-all}
+.cond-new{font-size:var(--text-supporting);font-weight:600;color:var(--color-text-on-mint);background:linear-gradient(transparent 52%,var(--marker) 52%,var(--marker) 94%,transparent 94%);padding:0 2px;white-space:nowrap}
+.cond-foot{font-size:var(--text-supporting);line-height:1.7;color:var(--color-text-supporting);margin-top:4px}
+/* 그림 공통 */
+.fig{margin:22px 0;padding:18px 20px 16px;background:var(--color-background-muted);border-radius:var(--radius-container);break-inside:avoid;min-width:0}
+.fig-t{font-size:14px;font-weight:650;line-height:1.6;color:var(--color-text-primary);margin-bottom:12px;word-break:keep-all}
+.fig figcaption{font-size:var(--text-supporting);line-height:1.65;color:var(--color-text-supporting);margin-top:12px;word-break:keep-all}
+.fig-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}
+.fig-2>.fig{display:flex;flex-direction:column}.fig-2>.fig figcaption{margin-top:auto;padding-top:12px}
+/* 꺾은선 */
+.ln{margin:30px 0 0}.ln-p{position:relative;height:120px}
+.ln svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ln polyline{fill:none;stroke:var(--color-text-on-mint);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.ln polygon{fill:var(--color-text-on-mint);opacity:.1}
+.ln-p>i{position:absolute;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:var(--color-text-on-mint);border:2px solid var(--pastel-mint);box-sizing:border-box}
+.ln-p>span{position:absolute;font-size:13px;line-height:1.35;color:var(--color-text-secondary);white-space:nowrap;transform:translate(-50%,-100%);margin-top:-9px;text-align:center}
+.ln-p>span b{color:var(--color-text-primary);font-weight:650;font-variant-numeric:tabular-nums}
+.ln-p>span.dn{transform:translate(-50%,0);margin-top:9px}
+.ln-p>span.l{transform:translate(0,-100%);text-align:left}.ln-p>span.r{transform:translate(-100%,-100%);text-align:right}
+.ln-p>span.dn.l{transform:none}.ln-p>span.dn.r{transform:translate(-100%,0)}
+.ln-x{display:flex;justify-content:space-between;font-size:var(--text-label);color:var(--color-text-on-mint);border-top:1px solid #bccdbd;margin-top:26px;padding-top:5px}
+.cover-chart{max-width:none}
+/* 기둥 */
+.cols{display:flex;gap:4px;padding:18px 0 0}
+.col{flex:1 1 0;min-width:0;text-align:center}
+.col-p{position:relative;height:150px}
+.col-p:before{content:'';position:absolute;left:-2px;right:-2px;top:var(--zero);border-top:1px solid var(--color-text-supporting)}
+.col i{position:absolute;left:50%;width:min(24px,82%);transform:translateX(-50%);background:var(--color-data-down-mark);opacity:.62}
+.col.sell i{border-radius:0 0 4px 4px}.col.buy i{background:var(--color-data-up-mark);border-radius:4px 4px 0 0}
+.col.last i{opacity:1}
+.col b{position:absolute;left:50%;transform:translateX(-50%);font-size:var(--text-supporting);font-weight:650;color:var(--color-text-primary);white-space:nowrap;margin-top:3px;font-variant-numeric:tabular-nums}
+.col.buy b{margin-top:-22px}.col.last b{left:auto;right:0;transform:none}.col:first-child b{left:0;transform:none}
+.col>span{display:block;font-size:var(--text-label);color:var(--color-text-supporting);margin-top:24px;white-space:nowrap}
+.col.last>span{color:var(--color-text-primary);font-weight:650}
+.cond-pic .cols{gap:2px;padding:0}.cond-pic .col-p{height:58px}.cond-pic .col>span{display:none}
+.cond-pic .col b{font-size:var(--text-label)}.cond-pic .col i{width:86%}
+/* 가로 막대 */
+.hb{display:grid;grid-template-columns:minmax(88px,30%) minmax(0,1fr) auto;gap:12px;align-items:center;min-height:32px}
+.hb span{font-size:14px;line-height:1.4;color:var(--color-text-secondary);word-break:keep-all}
+.hb i{display:block;height:14px;border-radius:0 4px 4px 0;background:#a9b9aa;min-width:2px}
+.hb.hot i{background:var(--color-text-on-mint)}
+.hb b{font-size:14px;font-weight:600;color:var(--color-text-primary);font-variant-numeric:tabular-nums;text-align:right;min-width:52px}
+/* 눈금 위 구간과 점 */
+.bd{padding:26px 0 24px}.bd>div{position:relative;height:16px}
+.bd>div:before{content:'';position:absolute;left:0;right:0;top:7px;border-top:2px solid var(--color-border)}
+.bd-r{position:absolute;top:0;height:16px;background:#c9d8c9;border-radius:2px}
+.bd-d{position:absolute;top:2px;width:12px;height:12px;margin-left:-6px;border-radius:50%;box-sizing:border-box;border:2px solid var(--color-text-secondary);background:var(--color-background-body)}
+.bd-d.hot{background:var(--color-text-on-mint);border-color:var(--color-text-on-mint)}
+.bd-n,.bd-v{position:absolute;font-size:var(--text-label);line-height:1.4;white-space:nowrap;transform:translateX(-50%);color:var(--color-text-supporting);font-variant-numeric:tabular-nums}
+.bd-n{top:-22px}.bd-v{top:20px;color:var(--color-text-primary);font-weight:600}
+.bd .l{transform:none}.bd .r{transform:translateX(-100%)}
+.fig .bd+.bd{padding-top:20px}
+/* 차례 */
+.stp{list-style:none;margin:0;padding:0;display:flex}
+.stp li{flex:1;position:relative;text-align:center;font-size:var(--text-supporting);line-height:1.45;color:var(--color-text-secondary);padding:24px 2px 0;word-break:keep-all}
+.stp li:before{content:'';position:absolute;top:8px;left:-50%;width:100%;border-top:2px solid var(--color-border)}
+.stp li:first-child:before{display:none}
+.stp li.past:before,.stp li.now:before{border-color:var(--color-text-on-mint)}
+.stp i{position:absolute;z-index:1;top:1px;left:50%;width:15px;height:15px;margin-left:-7.5px;border-radius:50%;box-sizing:border-box;border:2px solid var(--color-text-supporting);background:var(--color-background-body)}
+.stp .past i{background:var(--color-text-on-mint);border-color:var(--color-text-on-mint)}
+.stp .now i{box-shadow:0 0 0 4px var(--marker)}
+.stp .now span{font-weight:650;color:var(--color-text-primary)}
+.fig .stp i{background:var(--color-background-muted)}.fig .stp .past i{background:var(--color-text-on-mint)}
+/* 원인과 결과 */
+.flw{list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:26px}
+.flw li{position:relative;background:var(--color-background-body);padding:13px 15px;border-radius:2px}
+.flw li+li:before{content:'';position:absolute;left:-18px;top:50%;width:8px;height:8px;margin-top:-5px;border:solid var(--color-text-supporting);border-width:2px 2px 0 0;transform:rotate(45deg)}
+.flw b{display:block;font-size:16px;font-weight:650;line-height:1.5;color:var(--color-text-primary);word-break:keep-all}
+.flw span{display:block;font-size:var(--text-supporting);line-height:1.6;color:var(--color-text-secondary);word-break:keep-all}
+/* 점 세기 · 나눈 띠 */
+.dts{display:grid;grid-template-columns:repeat(10,16px);gap:7px}
+.dts i{width:16px;height:16px;border-radius:50%;box-sizing:border-box;border:1.5px solid var(--color-text-supporting)}
+.dts i.hot{background:var(--color-text-on-mint);border-color:var(--color-text-on-mint)}
+.spl{display:flex;gap:2px}.spl>div{min-width:0}
+.spl i{display:block;height:22px}.spl .a i{background:var(--color-text-on-mint);border-radius:4px 0 0 4px}.spl .b i{background:#c69c7e;border-radius:0 4px 4px 0}
+.spl b{display:block;font-size:14px;font-weight:600;line-height:1.5;margin-top:7px;white-space:nowrap;color:var(--color-text-primary)}
+.spl .b b{direction:rtl}
+/* 달력 */
+.cal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 26px}
+.cal>div{background:var(--color-background-muted);border-radius:2px;padding:10px 12px 12px;min-height:92px;min-width:0}
+.cal b{font:600 20px/1.3 'Noto Serif KR',serif;color:var(--color-text-primary);margin-right:5px}
+.cal small{font-size:var(--text-label);color:var(--color-text-supporting)}
+.cal span{display:block;font-size:var(--text-supporting);line-height:1.5;color:var(--color-text-secondary);margin-top:4px;word-break:keep-all}
+.cal .key{background:var(--marker)}.cal .key span,.cal .key small{color:var(--color-text-primary)}
+.cal .off{background:none;box-shadow:inset 0 0 0 1px var(--color-border)}
+.cal .today{box-shadow:inset 0 3px 0 var(--color-text-on-mint)}
+/* 종목 등락률: 글자는 그대로 두고 막대를 깐다 */
+.sector-stocks.viz{display:grid;gap:3px}
+.sector-stocks.viz span{display:block;position:relative;font-size:14px;line-height:1.5;padding:5px 9px 5px 10px;color:var(--color-text-primary);z-index:0}
+.sector-stocks.viz span:before{content:'';position:absolute;z-index:-1;left:0;top:0;bottom:0;width:var(--w,0);background:#ecd0c7;border-radius:0 4px 4px 0}
+.sector-stocks.viz span.dn:before{background:#cbd8e4}
+/* 자료 기준 */
+.archive-note a{color:inherit;text-underline-offset:3px}
+.source-basis{border-top:1px solid var(--color-border);padding:22px 0 0;margin:0 0 44px;scroll-margin-top:70px}
+.source-basis h2{font:600 17px/1.6 'Noto Serif KR',serif;letter-spacing:-.4px;color:var(--color-text-primary);margin-bottom:8px}
+.source-basis ul{list-style:none;margin:0;padding:0;max-width:52em}
+.source-basis li{font-size:var(--text-supporting);line-height:1.75;color:var(--color-text-supporting);padding:3px 0}
+.source-basis b{font-weight:600;color:var(--color-text-secondary);margin-right:6px}
+@media(max-width:900px){.cond-groups{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){
+.cond-board{margin:20px 0;padding:16px 0 12px}.cond-head{display:block}.cond-head h2{font-size:20px}
+.cond-list{grid-template-columns:minmax(0,1fr)}
+.cond-row{padding:14px 0 12px;border-bottom:1px solid var(--line-soft)}.cond-row:last-child{border-bottom:0}
+.cond-row{display:grid;grid-template-columns:minmax(0,1fr) auto}.cond-top{grid-column:2;grid-row:1;flex-direction:row-reverse}.cond-name{grid-column:1;grid-row:1;margin:0}.cond-pic,.cond-now{grid-column:1/-1}
+.cond-pic{height:auto;min-height:62px;margin:8px 0 5px}
+.fig{padding:16px 15px 14px;margin:20px 0}.fig-2{grid-template-columns:minmax(0,1fr)}.fig-2>.fig+.fig{margin-top:0}
+.ln-p{height:104px}.cols{gap:2px}.col-p{height:130px}
+.col>span{font-size:var(--text-label);letter-spacing:-.5px}.fig .col:nth-child(even):not(.last)>span{visibility:hidden}
+.hb{gap:9px;grid-template-columns:84px minmax(0,1fr) auto}
+.flw{grid-auto-flow:row;gap:20px}.flw li+li:before{left:50%;top:-16px;margin:0 0 0 -4px;transform:rotate(135deg)}
+.cal{gap:4px}.cal>div{padding:8px 6px 9px;min-height:104px}.cal b{display:block;font-size:18px;margin:0}.cal span{font-size:var(--text-label);line-height:1.45;letter-spacing:-.4px}
+}
+@media print{.cond-board,.source-basis,.fig{break-inside:avoid}.fig,.cond-board i,.col i,.hb i,.spl i,.cal>div,.sector-stocks.viz span:before{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.fig .stp+.flw{margin-top:22px}.flw.pair{grid-auto-flow:column;gap:8px}.flw.pair li+li:before{display:none}
+.flw.calc li+li:before{content:'×';border:0;transform:none;width:auto;height:auto;left:-18px;top:50%;margin-top:-13px;font-size:17px;line-height:26px;color:var(--color-text-supporting)}
+.flw.calc li:last-child:before{content:'='}
+@media(max-width:600px){.flw.calc{gap:26px}.flw.calc li+li:before{left:50%;top:-26px;margin:0 0 0 -5px}}
+.hbs{display:block}.stp .ahead span{color:var(--color-text-secondary)}.cal .cd{overflow-wrap:break-word}
+.bd-r.warn{background:#ecd3bf}
+.prs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0}
+.prs>div{background:var(--color-background-muted);border-radius:2px;padding:8px 11px 9px}
+.prs dt{font-size:var(--text-label);line-height:1.5;color:var(--color-text-supporting)}
+.prs dd{margin:0;font-size:19px;font-weight:600;line-height:1.35;letter-spacing:-.4px;color:var(--color-text-primary);font-variant-numeric:tabular-nums}
+.fig-n{font-size:var(--text-supporting);line-height:1.6;color:var(--color-text-supporting);margin:0 0 14px}
+.fig-2 .dts{grid-template-columns:repeat(10,minmax(0,26px));gap:9px;margin:auto 0}.fig-2 .dts i{width:auto;height:auto;aspect-ratio:1}
+.fig-2 .bd:first-of-type{margin-top:auto}.fig-2 .bd:last-of-type{margin-bottom:auto}
+</style>
+</head><body>
 <a class="skip-link" href="#s01">본문으로 바로 가기</a>
 <div class="publication">
 <header class="masthead">
@@ -1039,19 +1186,16 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[
 <section class="overview" id="overview" tabindex="-1" aria-label="리포트 개요">
 <div class="cover"><div class="cover-content"><p class="cover-label">12월 21일의 시장 · 주말 한미 정상회담 다음 날 · 성탄절 휴장까지 3거래일</p>
 <h1 class="cover-title">코스피 +2.72%로 5,290, 현대차는 하루 15%<br>주말엔 "정규반이 바뀐다"는 공지가 왔고<br><em>대표님은 "200일선 아래에선 모으자"고 했다</em></h1>
-<p class="cover-sub">
-      주말 사이 한미 정상회담은 3,500억 달러 대미 투자와 '새 청구서'를 함께 남겼고, 대표님은 2027년부터 유료 정규반을 닫고 네이버 프리미엄콘텐츠 '프롬어스 경제스쿨'과 이 방을 함께 여는 계획을 알렸어요. 월요일 코스피는 외국인 −4,210억원을 기관 +1.30조원이 받아 5,290.34로 올랐습니다.<br>
-      밤엔 대표님이 나스닥이 200일선 저항에 닿았다며 "PCE가 충격을 주지 않는 한 점진적 회복"을 기대했고, 그 전까지는 꾸준히 모으자고 했어요.
-    </p>
+<p class="cover-sub">코스피는 15일 저점에서 280포인트를 되찾았어요. 오늘은 기관이 1.30조원을 샀어요.</p><div class="cover-chart"><div class="ln" role="img" aria-label="코스피 종가. 12월 3일 5,518.27가 가장 높고 12월 15일 5,010.04가 가장 낮다. 12월 21일은 5,290.34"><div class="ln-p"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,100 0.0,46.41 7.14,35.12 14.29,5.36 21.43,53.97 28.57,57.06 35.71,38.71 42.86,50.58 50.0,34.73 57.14,85.11 64.29,73.35 71.43,94.64 78.57,89.43 85.71,69.41 92.86,69.97 100.0,45.4 100,100"/><polyline points="0.0,46.41 7.14,35.12 14.29,5.36 21.43,53.97 28.57,57.06 35.71,38.71 42.86,50.58 50.0,34.73 57.14,85.11 64.29,73.35 71.43,94.64 78.57,89.43 85.71,69.41 92.86,69.97 100.0,45.4"/></svg><i style="left:100.0%;top:45.4%"></i><span class="up r" style="left:100.0%;top:45.4%"><b>5,290</b> 오늘</span><i style="left:14.29%;top:5.36%"></i><span class="up" style="left:14.29%;top:5.36%"><b>5,518</b> 3일</span><i style="left:71.43%;top:94.64%"></i><span class="dn" style="left:71.43%;top:94.64%"><b>5,010</b> 15일</span></div><div class="ln-x"><span>12월 1일</span><span>12월 21일</span></div></div></div>
 <a class="hero-cta" href="#s01">시장 해설 읽기 <span aria-hidden="true">↓</span></a>
-</div><aside class="event-note" aria-label="이번 주 핵심 일정"><p class="note-label">산타랠리의 관문</p><div class="event-time">12월 23일<small>수요일 · 미국 현지</small></div><h2>미국 11월 PCE 물가</h2><dl class="event-facts"><div><dt>컨센서스</dt><dd>헤드라인 3.7% · 근원 3.3% <small>키움 · 10월과 비슷</small></dd></div><div><dt>22일(화)</dt><dd>트럼프–이스라엘 총리 정상회담 <small>임희성 멘토 지면</small></dd></div><div><dt>24~25일</dt><dd>미 조기 폐장 → 한·미 휴장 <small>밝쌤 주간 전망</small></dd></div></dl><p class="event-footnote">밝쌤은 근원 3.3%를 기준점으로, 웃돌면 1월 추가 인상 우려가 커진다고 봤어요.<br>대표님의 '200일선 돌파'도 PCE 결과에 달렸다고 했습니다.</p><a class="event-link" href="#s07">이번 주 일정 보기 <span aria-hidden="true">↗</span></a></aside></div>
+</div><section class="cond-board" aria-labelledby="cond-title"><div class="cond-head"><h2 id="cond-title">지켜보는 조건</h2><p>다섯 가지 중 하나가 왔어요</p></div><div class="cond-groups" style="--cols:minmax(0,2fr) minmax(0,3fr)"><div class="cond-group" style="--n:2"><h3><b>이혜나 대표님</b>비중을 실을 때 보는 것</h3><ul class="cond-list"><li class="cond-row" data-cond="nasdaq-200"><div class="cond-top"><span class="cond-state">아직</span></div><div class="cond-name">나스닥 200일선 돌파</div><div class="cond-pic"><ol class="stp" aria-label="쌍바닥과 240일선은 지났고 200일선이 남음"><li class="past"><i></i><span>쌍바닥</span></li><li class="past"><i></i><span>240일선</span></li><li class="now"><i></i><span>200일선</span></li></ol></div><div class="cond-now">200일선에서 저항을 받는 중</div></li><li class="cond-row" data-cond="macro"><div class="cond-top"><span class="cond-state">아직</span></div><div class="cond-name">물가 등 매크로 안정</div><div class="cond-pic"><dl class="prs"><div><dt>유가</dt><dd>80달러</dd></div><div><dt>국채금리</dt><dd>5%</dd></div></dl></div><div class="cond-now">두 가지를 아직 불안하게 봤어요</div></li></ul></div><div class="cond-group" style="--n:3"><h3><b>밝쌤</b>반등이 이어질지 볼 때 보는 것</h3><ul class="cond-list"><li class="cond-row met" data-cond="kospi-5200"><div class="cond-top"><span class="cond-state">됨</span><span class="cond-new">오늘 새로</span></div><div class="cond-name">코스피 5,200~5,236 돌파</div><div class="cond-pic"><div class="bd" role="img" aria-label="돌파 구간 5,200~5,236. 18일 5,150.48, 21일 5,290.34"><div><i class="bd-r" style="left:45.45%;width:16.37%"></i><span class="bd-n" style="left:53.64%">5,200~5,236</span><i class="bd-d" style="left:22.95%"></i><span class="bd-v" style="left:22.95%">18일 5,150</span><i class="bd-d hot" style="left:86.52%"></i><span class="bd-v r" style="left:86.52%">오늘 5,290</span></div></div></div><div class="cond-now">종가로 하루 만에 넘었어요</div></li><li class="cond-row" data-cond="foreign-buy" data-keep="1"><div class="cond-top"><span class="cond-state">아직</span></div><div class="cond-name">외국인 순매수 전환</div><div class="cond-pic"><div class="cols" role="img" aria-label="외국인 코스피 순매수(억원). 12월 15일 −28,243, 12월 18일 −2,919, 12월 21일 −4,210" style="--zero:0.00%"><div class="col sell" title="4 −9,311억원"><div class="col-p"><i style="top:0.00%;height:32.97%"></i></div><span>4</span></div><div class="col sell" title="7 −5,892억원"><div class="col-p"><i style="top:0.00%;height:20.86%"></i></div><span>7</span></div><div class="col sell" title="8 −10,065억원"><div class="col-p"><i style="top:0.00%;height:35.64%"></i></div><span>8</span></div><div class="col sell" title="9 −9,209억원"><div class="col-p"><i style="top:0.00%;height:32.61%"></i></div><span>9</span></div><div class="col sell" title="10 −4,598억원"><div class="col-p"><i style="top:0.00%;height:16.28%"></i></div><span>10</span></div><div class="col sell" title="11 −26,910억원"><div class="col-p"><i style="top:0.00%;height:95.28%"></i></div><span>11</span></div><div class="col sell" title="14 −9,643억원"><div class="col-p"><i style="top:0.00%;height:34.14%"></i></div><span>14</span></div><div class="col sell" title="15 −28,243억원"><div class="col-p"><i style="top:0.00%;height:100.00%"></i></div><span>15</span></div><div class="col sell" title="16 −7,877억원"><div class="col-p"><i style="top:0.00%;height:27.89%"></i></div><span>16</span></div><div class="col sell" title="17 −4,829억원"><div class="col-p"><i style="top:0.00%;height:17.10%"></i></div><span>17</span></div><div class="col sell" title="18 −2,919억원"><div class="col-p"><i style="top:0.00%;height:10.34%"></i></div><span>18</span></div><div class="col sell last" title="21 −4,210억원"><div class="col-p"><i style="top:0.00%;height:14.91%"></i><b style="top:14.91%">−4,210</b></div><span>21</span></div></div></div><div class="cond-now">12거래일째 순매도(억원)</div></li><li class="cond-row due" data-cond="pce" data-keep="1"><div class="cond-top"><span class="cond-state">대기</span></div><div class="cond-name">미국 근원 PCE 3.3% 밑</div><div class="cond-pic"><div class="bd" role="img" aria-label="3.3%를 밑돌면 긍정, 3.4% 이상이면 부담"><div><i class="bd-r" style="left:0.0%;width:40.00%"></i><span class="bd-n" style="left:20.00%">긍정</span><i class="bd-r warn" style="left:60.0%;width:40.00%"></i><span class="bd-n" style="left:80.00%">부담</span><i class="bd-d" style="left:40.0%"></i><span class="bd-v" style="left:40.0%">3.3%</span><i class="bd-d" style="left:60.0%"></i><span class="bd-v" style="left:60.0%">3.4%</span></div></div></div><div class="cond-now">23일(현지) 발표</div></li></ul></div></div><p class="cond-foot">밝쌤은 지수 돌파가 외국인 순매수와 함께 오는지가 중요하다고 했어요. 조건은 매매 신호가 아니라 함께 확인하는 기준이에요.</p></section><aside class="event-note" aria-label="이번 주 핵심 일정"><p class="note-label">산타랠리의 관문</p><div class="event-time">12월 23일<small>수요일 · 미국 현지</small></div><h2>미국 11월 PCE 물가</h2><dl class="event-facts"><div><dt>컨센서스</dt><dd>헤드라인 3.7% · 근원 3.3% <small>키움 · 10월과 비슷</small></dd></div><div><dt>22일(화)</dt><dd>트럼프–이스라엘 총리 정상회담 <small>임희성 멘토 지면</small></dd></div><div><dt>24~25일</dt><dd>미 조기 폐장 → 한·미 휴장 <small>밝쌤 주간 전망</small></dd></div></dl><p class="event-footnote">밝쌤은 근원 3.3%를 기준점으로, 웃돌면 1월 추가 인상 우려가 커진다고 봤어요.<br>대표님의 '200일선 돌파'도 PCE 결과에 달렸다고 했습니다.</p><a class="event-link" href="#s07">이번 주 일정 보기 <span aria-hidden="true">↗</span></a></aside></div>
 <div class="market-strip" aria-label="주요 시장 지표">
 <div class="market-stat"><div class="market-stat-label">KOSPI <span>코스피</span></div><div class="market-stat-value">5,290.34</div><div class="market-stat-change">+2.72% <span>+139.86p</span></div></div>
 <div class="market-stat"><div class="market-stat-label">KOSDAQ <span>코스닥</span></div><div class="market-stat-value">759.19</div><div class="market-stat-change">+1.64% <span>+12.27p</span></div></div>
 <div class="market-stat"><div class="market-stat-label">USD/KRW <span>원·달러</span></div><div class="market-stat-value">1,332.4</div><div class="market-stat-change down">−5.7원 <span>서울 15:30</span></div></div>
 <div class="market-stat"><div class="market-stat-label">UST 10Y <span>미 국채 10년</span></div><div class="market-stat-value">4.979%</div><div class="market-stat-change">+0.8bp <span>18일 뉴욕</span></div></div>
 </div>
-<div class="market-note-row"><p class="market-strip-note">12월 21일 원문(철이Bot 15:42 마감 브리핑 · 원/달러는 서울 15:30 종가) 기준 · 미국 지표는 12월 18일(현지) 마감 · 상승·순매수는 빨강, 하락·순매도는 파랑 · 실시간 시세 아님</p></div>
+<div class="market-note-row"><p class="market-strip-note">12월 21일 마감 기준 · 상승·순매수는 빨강, 하락·순매도는 파랑 · 실시간 시세 아님</p></div>
 <details class="extra-market"><summary>전체 지표·종목 44개</summary><div class="extra-market-grid"><span class="ticker-item">KOSPI <b>5,290.34</b> <span class="tk-up">▲2.72%</span></span>
 <span class="ticker-item">KOSDAQ <b>759.19</b> <span class="tk-up">▲1.64%</span></span>
 <span class="ticker-item">KOSPI 장중 고가 <b>5,305.79</b></span>
@@ -1096,8 +1240,8 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[
 <span class="ticker-item">LG에너지솔루션 <span class="tk-dn">▼0.14%</span></span>
 <span class="ticker-item">삼성바이오로직스 <span class="tk-dn">▼0.87%</span></span>
 <span class="ticker-item">마크로젠 <span class="tk-up">▲29.98%</span></span></div></details>
-<div class="brief"><div class="brief-heading"><h2>오늘의 관점</h2><p>세 줄로 짚는 핵심</p></div><ol class="brief-lines"><li><a href="#s02"><b>주말엔 보따리와 청구서, 그리고 공지</b>정상회담은 3,500억 달러 투자를 확인하고도 무역적자·중국 공장 장비 허가라는 숙제를 남겼어요. 대표님은 2027년 정규반 종료와 '프롬어스 경제스쿨' 오픈을 알렸습니다.</a></li><li><a href="#s04"><b>기관 1.3조원이 끌어올린 월요일</b>외국인은 12거래일째 팔았지만 기관이 사흘째 받았고, 현대차는 로봇 기대에 하루 15% 넘게 올랐어요.</a></li><li><a href="#s05"><b>200일선은 1년에 한 번, 480일선은 2년에 한 번</b>대표님은 큰 그림을 이동평균선으로 그리며, 200일선을 넘기 전까지는 모으는 구간이라고 했어요.</a></li></ol></div>
-<p class="archive-note">보관 리포트 · '오늘'과 '이번 주'는 2026년 12월 21일 기준입니다. 18일 리포트 이후 올라온 18일 밤 글(18:49~22:17, 30건)과 19~20일 주말 글(102건)을 오늘 함께 다뤘어요. KRX 증시 Brief가 올라오지 않아 지수·수급은 철이Bot 15:42 마감 브리핑(수급은 잠정), 원/달러는 서울 15:30 종가를 썼어요. 한국경제 21일자 1면 마켓 인덱스(코스피 5,150.48 +86.16)는 18일 종가의 주간 변동이라 일간 등락으로 쓰지 않았습니다. 현대차 등락률은 철이Bot +15.23%, 밝쌤 +15.05%(31만3,500원)로 달라 둘 다 적었어요. 21일 발표된 12월 1~20일 수출 실적은 대화방에 올라오지 않았어요. 지식허브 수치는 12월 18일 집계 기준입니다.</p>
+<div class="brief"><div class="brief-heading"><h2>오늘의 관점</h2><p>세 줄로 짚는 핵심</p></div><ol class="brief-lines"><li data-share="한미 정상회담은 3,500억 달러 투자와 '새 청구서'를 함께 남겼어요"><a href="#s02"><b>주말엔 보따리와 청구서, 그리고 공지</b>정상회담은 3,500억 달러 투자를 확인하고도 무역적자·중국 공장 장비 허가라는 숙제를 남겼어요. 대표님은 2027년 정규반 종료와 '프롬어스 경제스쿨' 오픈을 알렸습니다.</a></li><li data-share="외국인이 12거래일째 팔았지만 기관이 1.3조원을 샀어요"><a href="#s04"><b>기관 1.3조원이 끌어올린 월요일</b>외국인은 12거래일째 팔았지만 기관이 사흘째 받았고, 현대차는 로봇 기대에 하루 15% 넘게 올랐어요.</a></li><li data-share="대표님은 200일선을 넘기 전까지 모으는 구간이라고 했어요"><a href="#s05"><b>200일선은 1년에 한 번, 480일선은 2년에 한 번</b>대표님은 큰 그림을 이동평균선으로 그리며, 200일선을 넘기 전까지는 모으는 구간이라고 했어요.</a></li></ol></div>
+<p class="archive-note">'오늘'과 '이번 주'는 2026년 12월 21일 기준이에요. <a href="#basis">자료 기준 보기</a></p>
 </section>
 <div class="page">
 
@@ -1144,7 +1288,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[
           <text x="340" y="258" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" fill="#b7ada0">12:00</text>
           <text x="630" y="258" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="12" fill="#b7ada0">15:30</text>
         </svg>
-        <div class="chart-cap">※ 장중 흐름 모식도 — 전 거래일 종가 · 10:06(문지영쌤 오전 브리핑) · 장중 고가 · 종가(철이Bot)만 실측치예요. 14:21 오후 브리핑 값(5,290.31)은 종가와 거의 같아 따로 표시하지 않았고, 고가의 시각은 원문에 없어 오후로 대략 놓았습니다.</div>
+        <div class="chart-cap">장중 흐름 모식도예요. 숫자가 적힌 네 점만 실제 값이고, 고가의 시각은 대략 놓았어요.</div>
       </div>
     </div>
     <div class="temp-card">
@@ -1181,7 +1325,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[
     </div>
   </div>
 
-  <p class="temp-explain">지식허브 국면 판정은 '위험 선호'(73.7점)로 바뀌었고, 코스피 5일 수익률 +1.70%, 코스닥 +5.52%예요. 18일 리포트의 분위기 점수(48)는 최근 20회 중 5번째로 높았습니다(KB 12/18 집계 기준). 지식허브 기록상 코스피는 15일 5,010.04까지 밀렸다가 엿새 만에 5,290선에 올라섰어요. 밝쌤이 주간 전망에서 짚은 '5,200~5,236선 돌파' 구간을 하루에 넘은 셈이지만, 조건으로 함께 건 '외국인 순매수 전환'은 아직 오지 않았습니다.</p>
+  <p class="temp-explain">18일까지 5거래일 동안 코스피는 +1.70%, 코스닥은 +5.52% 올랐어요. 코스피는 15일 5,010.04까지 밀렸다가 엿새 만에 5,290선에 올라섰어요. 밝쌤이 주간 전망에서 짚은 '5,200~5,236선 돌파' 구간을 하루에 넘은 셈이지만, 조건으로 함께 건 '외국인 순매수 전환'은 아직 오지 않았습니다.</p>
 
   <h3 class="subhead">예고 회수 · 지난 리포트가 주말과 오늘로 남긴 것</h3>
 
@@ -1213,12 +1357,17 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[
   </div>
 
   <div class="edu-box formula">
-    <b>📌 주말(18일 밤~20일)에 꼭 알아야 할 다섯 가지</b><br><br>
-    · <b>① 한미 정상회담 결과</b> — 백악관은 한국의 대미 투자 3,500억 달러를 발표했어요. 에너지에만 2,000억 달러(대형 원전 8기 최대 1,200억 · 알래스카 LNG 500억+ · 텍사스 가스발전 220억+)이고, 삼성전자 텍사스 960억 추가, 한화 필라델피아 조선소 50억, 현대차 200억(루이지애나 제철소 58억), HD현대–키위트 신규 조선소, 대한항공 보잉 100대+(360억)가 담겼습니다. 대표님은 "모든 금액이 신규이거나 확정된 것은 아니다"라는 단서도 함께 옮겼어요.<br>
-    · <b>② 대표님 공지 · 2027년 정규반 종료</b> — 네이버 프리미엄콘텐츠 '프롬어스 경제스쿨'을 열고, 구독자에겐 이 방을 무료로 열어 둘 계획이에요. 1월 재구독 시점에 맞춰 안내합니다(섹션 03).<br>
-    · <b>③ 금요일 밤 미국 · 마이크론 −6.2%에도 3일 연속 상승</b> — 마이크론은 장중 11% 넘게 밀렸다가 낙폭의 절반을 되돌렸고, 키움은 "개별 AI주 급락이 전체 투매로 번지던 11월과 달라졌다"고 봤어요.<br>
-    · <b>④ 2027년 전망이 한꺼번에</b> — 모건스탠리 '10가지 신호'(황유정쌤), 시타델의 AI 긍정 전환(대표님), 엘라드 길 'AI 10X in 2027'과 중소형주 리포트 확대(밝쌤)가 모두 "AI 인프라에서 AI로 돈 버는 기업으로"를 말했어요.<br>
-    · <b>⑤ 이번 주 증권가 밴드</b> — NH투자증권 4,800~5,800(코스피 PBR 0.96배), 키움 4,980~5,380. 공통 변수는 23일 PCE와 외국인 수급이에요.
+    <b>주말에 꼭 알아야 할 다섯 가지</b><br><br>
+    · <b>한미 정상회담</b> — 백악관이 한국의 대미 투자 3,500억 달러를 발표했어요. 대표님은 "모든 금액이 신규이거나 확정된 것은 아니다"라는 단서도 함께 옮겼어요.<br>
+    · <b>2027년 정규반 종료</b> — 네이버 프리미엄콘텐츠 '프롬어스 경제스쿨'을 열고, 구독자에겐 이 방을 무료로 열어 둘 계획이에요(섹션 03).<br>
+    · <b>미국 3일 연속 상승</b> — 마이크론이 6.2% 내렸는데도 올랐어요. 키움은 "개별 AI주 급락이 전체 투매로 번지던 11월과 달라졌다"고 봤어요.<br>
+    · <b>2027년 전망</b> — 모건스탠리, 시타델, 엘라드 길이 모두 "AI 인프라에서 AI로 돈 버는 기업으로"를 말했어요.<br>
+    · <b>이번 주 코스피 밴드</b> — 공통 변수는 23일 PCE와 외국인 수급이에요.
+  </div>
+
+  <div class="fig-2">
+<figure class="fig"><p class="fig-t">백악관이 밝힌 주요 금액(억 달러)</p><div class="hbs"><div class="hb hot"><span>원전 8기</span><div><i style="width:100.0%"></i></div><b>최대 1,200</b></div><div class="hb"><span>삼성 텍사스</span><div><i style="width:80.0%"></i></div><b>960</b></div><div class="hb hot"><span>알래스카 LNG</span><div><i style="width:41.7%"></i></div><b>500 이상</b></div><div class="hb"><span>보잉 구매</span><div><i style="width:30.0%"></i></div><b>360</b></div><div class="hb hot"><span>텍사스 가스</span><div><i style="width:18.3%"></i></div><b>220 이상</b></div><div class="hb"><span>현대차</span><div><i style="width:16.7%"></i></div><b>200</b></div><div class="hb"><span>한화 조선소</span><div><i style="width:4.2%"></i></div><b>50</b></div></div><figcaption>진한 막대는 에너지 투자 2,000억 달러에 드는 항목이에요. 대한항공의 보잉 항공기는 투자가 아니라 구매예요.</figcaption></figure>
+<figure class="fig"><p class="fig-t">이번 주 코스피, 증권사는 어디까지 봤나</p><div class="bd" role="img" aria-label="NH투자증권 4,800~5,800, 오늘 5,290.34"><div><i class="bd-r" style="left:8.33%;width:83.34%"></i><span class="bd-n" style="left:50.00%">NH투자증권 4,800~5,800</span><i class="bd-d hot" style="left:49.2%"></i><span class="bd-v" style="left:49.2%">오늘 5,290</span></div></div><div class="bd" role="img" aria-label="키움증권 4,980~5,380, 오늘 5,290.34"><div><i class="bd-r" style="left:23.33%;width:33.34%"></i><span class="bd-n" style="left:40.00%">키움증권 4,980~5,380</span><i class="bd-d hot" style="left:49.2%"></i><span class="bd-v" style="left:49.2%">오늘 5,290</span></div></div><figcaption>오늘 종가는 키움 밴드의 위쪽 끝에 가까워요.</figcaption></figure>
   </div>
 
   <div class="tl-filter" role="group" aria-label="타임라인 필터">
@@ -1371,7 +1520,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[
         <div class="key-num">5</div>
         <div class="key-content">
           <div class="key-title">20일 12:01~13:32 · 시타델 "Leaning Bull-ai-sh", 그리고 "200일선 아래서는 탱큐다 하고 모으는 기간"</div>
-          <div class="key-desc">시타델이 여름 이후 처음 AI에 긍정적으로 돌아선 이유 네 가지(12월 기업 AI 지출 재가속 가능성, 토큰 가격 11월 저점 대비 60% 반등, 컴퓨팅 가격 사상 최고, 밸류에이션 조정)를 옮겼어요. 이번 하락장이 200일선 아래 두 달 가까이 머물렀다는 말도 했는데, 지식허브 용어사전(12/1)의 '200일선을 잃고 되찾기까지 평균 두 달'과 겹칩니다.</div>
+          <div class="key-desc">시타델이 여름 이후 처음 AI에 긍정적으로 돌아선 이유 네 가지(12월 기업 AI 지출 재가속 가능성, 토큰 가격 11월 저점 대비 60% 반등, 컴퓨팅 가격 사상 최고, 밸류에이션 조정)를 옮겼어요. 이번 하락장이 200일선 아래 두 달 가까이 머물렀다는 말도 했는데, 12월 1일 리포트에서 본 평균 18일보다 훨씬 깁니다.</div>
         </div>
       </div>
     </div>
@@ -1387,10 +1536,11 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[
       <div><div class="insight-name">임희성 멘토</div><div class="insight-role">뉴스 큐레이션 · 눈높이 신문 읽기 선생님 · 오늘 59건</div></div>
     </div>
     <ul class="insight-bullets">
-      <li class="money"><b>"모을 돈부터 먼저 제자리에"</b> — 마지막 기사는 월급 적립이었어요. 연봉이 해마다 3%, 기업 이익이 10% 늘면 10년 뒤 1.3배 대 2.6배, 30년 뒤 2.4배 대 17.4배로 벌어진다는 계산을 옮기며 "우리 다 그동안 교육받고 실천하고 있는 내용"이라고 했어요. 지식허브 원칙 '분할매수·적립'(강조 96회 · 체크리스트 적용 147회, KB 12/18 집계 기준)과 같은 결이에요.</li>
+      <li class="money"><b>"모을 돈부터 먼저 제자리에"</b> — 마지막 기사는 월급 적립이었어요. 연봉과 기업 이익이 벌어지는 속도를 아래 그림처럼 견주며 "우리 다 그동안 교육받고 실천하고 있는 내용"이라고 했어요. 대표님이 최근 3개월간 22번 강조해 온 원칙이에요.</li>
       <li class="warn"><b>"하락장을 [내 돈이 사라지는 기간]이 아니라 [우량주 개수를 싸게 늘려 두는 세일 기간]으로"</b> — 그러려면 생활비·비상금을 파킹형 통장에 따로 둬야 억지 손절을 피한다고 했어요.</li>
       <li class="edu"><b>"압박과 기회가 함께 놓여 있는 셈"</b> — 정상회담의 청구서 기사 뒤에 D램 1조 달러 기사를 붙인 이유예요. 외교·규제 뉴스만 보면 메모리가 큰일 난 것 같지만, 공장과 계약판은 다른 온도로 돌아간다는 것(섹션 05).</li>
     </ul>
+    <figure class="fig"><p class="fig-t">연봉은 해마다 3%, 기업 이익은 10% 늘 때</p><div class="hbs"><div class="hb"><span>10년 뒤 연봉</span><div><i style="width:7.5%"></i></div><b>1.3배</b></div><div class="hb hot"><span>10년 뒤 이익</span><div><i style="width:14.9%"></i></div><b>2.6배</b></div><div class="hb"><span>30년 뒤 연봉</span><div><i style="width:13.8%"></i></div><b>2.4배</b></div><div class="hb hot"><span>30년 뒤 이익</span><div><i style="width:100.0%"></i></div><b>17.4배</b></div></div><figcaption>지금을 1로 놓은 가정 계산이에요(우리투자증권 신윤아 이사, 멘토 지면).</figcaption></figure>
   </div>
 
   <div class="insight-card">
@@ -1433,7 +1583,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[
       <div><div class="insight-name">김병철쌤 · 문지영쌤 · 탱이쌤</div><div class="insight-role">미국 시장 · 장중 브리핑 · 교육 콘텐츠</div></div>
     </div>
     <ul class="insight-bullets">
-      <li class="eye"><b>김병철쌤(철이Bot) · "기타법인은 금융사가 아닌 일반 기업 등 법인 투자자"</b> — 오늘의 공부 포인트예요. 올해 기타법인이 89조원을 순매수했다는 핫이슈와 짝입니다. 지식허브 용어사전(12/8)의 '외국인 1조원을 받아 낸 네 번째 투자자'가 바로 이 주체예요.</li>
+      <li class="eye"><b>김병철쌤(철이Bot) · "기타법인은 금융사가 아닌 일반 기업 등 법인 투자자"</b> — 오늘의 공부 포인트예요. 올해 기타법인이 89조원을 순매수했다는 핫이슈와 짝입니다. 12월 8일 리포트에서 설명한 '외국인 1조원을 받아 낸 네 번째 투자자'가 바로 이 주체예요.</li>
       <li class="chart"><b>문지영쌤 · "외국인의 코스피 매도 → 기관의 방어 → 코스닥 동반 매수 → 성장주와 중소형 테마 강세"</b> — 오전 흐름을 한 줄로 정리했어요. 오후엔 코스닥 외국인이 매도로 돌아선 점을 짚으며 기관의 1조원대 매수가 끝까지 유지되는지를 관전 포인트로 줬습니다.</li>
     </ul>
   </div>
@@ -1491,14 +1641,17 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[
       <div class="flow-track"><div class="flow-bar buy" style="width:0.2%"></div></div>
       <div class="flow-val pos">+46</div>
     </div>
-    <div class="flow-note">기관 1.30조원은 철이Bot의 반올림 값이라 세 주체 합계(약 −286억원)는 대략치예요. KRX 증시 Brief가 없어 금융투자·투신 등 기관 세부와 프로그램 매매는 확인되지 않았어요. 외국인 순매도는 15일 2.82조원 → 16일 7,877억원 → 17일 4,829억원 → 18일 2,919억원 → 오늘 4,210억원(잠정)입니다.</div>
+    <div class="flow-note">기관 1.30조원은 철이Bot의 반올림 값이라 세 주체 합계(약 −286억원)는 대략치예요. KRX 증시 Brief가 없어 금융투자·투신 등 기관 세부와 프로그램 매매는 확인되지 않았어요.</div>
   </div>
+
+  <figure class="fig"><p class="fig-t">12월 외국인, 사흘 사고 열두 번 팔았다(코스피, 억원)</p><div class="cols" role="img" aria-label="외국인 코스피 순매수(억원). 12월 1일 +9,357, 12월 15일 −28,243, 12월 21일 −4,210" style="--zero:24.89%"><div class="col buy" title="1 +9,357억원"><div class="col-p"><i style="top:0.00%;height:24.89%"></i><b style="top:0.00%">+9,357</b></div><span>1</span></div><div class="col buy" title="2 +7,921억원"><div class="col-p"><i style="top:3.82%;height:21.07%"></i></div><span>2</span></div><div class="col buy" title="3 +7,473억원"><div class="col-p"><i style="top:5.01%;height:19.88%"></i></div><span>3</span></div><div class="col sell" title="4 −9,311억원"><div class="col-p"><i style="top:24.89%;height:24.76%"></i></div><span>4</span></div><div class="col sell" title="7 −5,892억원"><div class="col-p"><i style="top:24.89%;height:15.67%"></i></div><span>7</span></div><div class="col sell" title="8 −10,065억원"><div class="col-p"><i style="top:24.89%;height:26.77%"></i></div><span>8</span></div><div class="col sell" title="9 −9,209억원"><div class="col-p"><i style="top:24.89%;height:24.49%"></i></div><span>9</span></div><div class="col sell" title="10 −4,598억원"><div class="col-p"><i style="top:24.89%;height:12.23%"></i></div><span>10</span></div><div class="col sell" title="11 −26,910억원"><div class="col-p"><i style="top:24.89%;height:71.57%"></i></div><span>11</span></div><div class="col sell" title="14 −9,643억원"><div class="col-p"><i style="top:24.89%;height:25.65%"></i></div><span>14</span></div><div class="col sell" title="15 −28,243억원"><div class="col-p"><i style="top:24.89%;height:75.11%"></i><b style="top:100.00%">−28,243</b></div><span>15</span></div><div class="col sell" title="16 −7,877억원"><div class="col-p"><i style="top:24.89%;height:20.95%"></i></div><span>16</span></div><div class="col sell" title="17 −4,829억원"><div class="col-p"><i style="top:24.89%;height:12.84%"></i></div><span>17</span></div><div class="col sell" title="18 −2,919억원"><div class="col-p"><i style="top:24.89%;height:7.76%"></i></div><span>18</span></div><div class="col sell last" title="21 −4,210억원"><div class="col-p"><i style="top:24.89%;height:11.20%"></i><b style="top:36.08%">−4,210</b></div><span>21</span></div></div><figcaption>날짜는 12월이에요. 각 날 리포트에 실은 값이고, 16일은 신문 확정치예요. 오늘은 잠정치예요.</figcaption></figure>
 
   <div class="callout gold">
     <span class="callout-icon">🧾</span>
-    <b>매도는 다시 커졌지만, 받는 손은 더 커졌다</b> — 지식허브 기록상 기관은 17일 8,375억원, 18일 4,220억원에 이어 오늘 1.30조원으로 사흘째 외국인 매도를 받았어요(KB 12/18 집계 기준). 다만 연기금은 −199억원이라 오늘의 기관 매수는 연기금이 아닌 다른 기관의 몫이에요. 멘토가 읽은 지면은 외국인이 최근 10거래일 약 12조원을 팔았다고 했고, 키움은 EWY 분배금 관련 일회성 매도가 끝났다고 봤어요. 그래서 이번 주에 볼 것은 매도의 '방향'보다 <b>EWY 재투자와 미국 연기금 같은 새 매수가 실제로 들어오는지</b>입니다.
+    <b>매도는 다시 커졌지만, 받는 손은 더 커졌다</b> — 기관은 17일 8,375억원, 18일 4,220억원에 이어 오늘 1.30조원으로 사흘째 외국인 매도를 받았어요. 다만 연기금은 −199억원이라 오늘의 기관 매수는 연기금이 아닌 다른 기관의 몫이에요. 멘토가 읽은 지면은 외국인이 최근 10거래일 약 12조원을 팔았다고 했고, 키움은 EWY 분배금 관련 일회성 매도가 끝났다고 봤어요. 그래서 이번 주에 볼 것은 매도의 '방향'보다 <b>EWY 재투자와 미국 연기금 같은 새 매수가 실제로 들어오는지</b>입니다.
   </div>
 
+  <p class="fig-n">종목 막대는 30%를 가득 찬 길이로 그렸어요. 빨강은 상승, 파랑은 하락이에요.</p>
   <div class="itabs">
     <div class="itab-bar" role="tablist">
       <button class="itab-btn" type="button" data-tab="km1">자동차·로봇 · 반도체 · 삼성그룹</button>
@@ -1508,18 +1661,18 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[
       <div class="sector-grid">
         <div class="sector-card">
           <div class="sector-head"><div><div class="sector-name">자동차 · 로봇</div><div class="sector-name-sub">현대차그룹 밸류체인 동반 급등</div></div></div>
-          <div class="sector-stocks"><span>현대차 +15.23%</span><span>현대오토에버 +13.69%</span><span>현대모비스 +8.37%</span><span>HL만도 +8.21%</span><span>기아 +7.27%</span><span>에스엘 +5.99%</span></div>
-          <div class="sector-note">지식허브 기록상 현대차는 17일 −0.38%, 18일 +2.83%였고, 현대모비스는 9일 피지컬 AI 기대로 +9.13%였어요(KB 12/18 집계 기준). 하나증권 DIN이 "반도체 장비와 바이오에 몰린 매수세가 로봇주까지 번지는지 살펴야 한다"고 쓴 날, 로봇의 축이 현대차그룹으로 옮겨 붙었습니다. 계열사 등락률은 밝쌤 기준이에요.</div>
+          <div class="sector-stocks viz"><span style="--w:50.8%">현대차 +15.23%</span><span style="--w:45.6%">현대오토에버 +13.69%</span><span style="--w:27.9%">현대모비스 +8.37%</span><span style="--w:27.4%">HL만도 +8.21%</span><span style="--w:24.2%">기아 +7.27%</span><span style="--w:20.0%">에스엘 +5.99%</span></div>
+          <div class="sector-note">현대차는 17일 −0.38%, 18일 +2.83%였고, 현대모비스는 9일 피지컬 AI 기대로 +9.13%였어요. 하나증권 DIN이 "반도체 장비와 바이오에 몰린 매수세가 로봇주까지 번지는지 살펴야 한다"고 쓴 날, 로봇의 축이 현대차그룹으로 옮겨 붙었습니다. 계열사 등락률은 밝쌤 기준이에요.</div>
         </div>
         <div class="sector-card">
           <div class="sector-head"><div><div class="sector-name">반도체</div><div class="sector-name-sub">삼성전자가 앞섰다</div></div></div>
-          <div class="sector-stocks"><span>삼성전자 +4.21%</span><span>삼성전자우 +5.84%</span><span>SK스퀘어 +3.09%</span><span>SK하이닉스 +1.80%</span></div>
-          <div class="sector-note">철이Bot은 삼성전자 강세 배경으로 내년 HBM 출하 점유율 40%로 SK하이닉스를 앞설 것이라는 전망을 들었어요. 문지영쌤은 미국의 대중국 AI 수출통제 불확실성에 반도체의 상승 탄력이 상대적으로 제한됐다고 봤습니다. 지식허브 기록상 두 대형주는 17일 +2.87% · +4.08%, 18일 −0.50% · +0.08%였어요.</div>
+          <div class="sector-stocks viz"><span style="--w:14.0%">삼성전자 +4.21%</span><span style="--w:19.5%">삼성전자우 +5.84%</span><span style="--w:10.3%">SK스퀘어 +3.09%</span><span style="--w:6.0%">SK하이닉스 +1.80%</span></div>
+          <div class="sector-note">철이Bot은 삼성전자 강세 배경으로 내년 HBM 출하 점유율 40%로 SK하이닉스를 앞설 것이라는 전망을 들었어요. 문지영쌤은 미국의 대중국 AI 수출통제 불확실성에 반도체의 상승 탄력이 상대적으로 제한됐다고 봤습니다. 두 대형주는 17일 +2.87% · +4.08%, 18일 −0.50% · +0.08%였어요.</div>
         </div>
         <div class="sector-card">
           <div class="sector-head"><div><div class="sector-name">삼성그룹 · IT서비스</div><div class="sector-name-sub">보험·지주·보안</div></div></div>
-          <div class="sector-stocks"><span>삼성생명 +7.37%</span><span>삼성물산 +6.94%</span><span>삼성에스디에스 상승</span><span>LG전자 +4.27%</span></div>
-          <div class="sector-note">삼성에스디에스는 오픈AI·앤트로픽의 양자내성암호 전환 앞당김과 15일 클로드 파트너 네트워크 리셀러 참여가 배경이었고, 증권사 목표가는 30만~35만원으로 올라갔어요(밝쌤). 지식허브 기록상 이 종목은 7일 +10.08%였습니다. LG전자는 CES '그램 프로' 예고에, 한국경제 1면은 메타 인스타그램 전용칩 개발 소식을 실었어요.</div>
+          <div class="sector-stocks viz"><span style="--w:24.6%">삼성생명 +7.37%</span><span style="--w:23.1%">삼성물산 +6.94%</span><span>삼성에스디에스 상승</span><span style="--w:14.2%">LG전자 +4.27%</span></div>
+          <div class="sector-note">삼성에스디에스는 오픈AI·앤트로픽의 양자내성암호 전환 앞당김과 15일 클로드 파트너 네트워크 리셀러 참여가 배경이었고, 증권사 목표가는 30만~35만원으로 올라갔어요(밝쌤). 이 종목은 7일 +10.08%였습니다. LG전자는 CES '그램 프로' 예고에, 한국경제 1면은 메타 인스타그램 전용칩 개발 소식을 실었어요.</div>
         </div>
       </div>
     </div>
@@ -1527,17 +1680,17 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[
       <div class="sector-grid">
         <div class="sector-card">
           <div class="sector-head"><div><div class="sector-name">오가노이드 · 의료 AI</div><div class="sector-name-sub">오가노이드 +11.87% · 원격진료 +8.02% · 의료AI +7.47%(14:21)</div></div></div>
-          <div class="sector-stocks"><span>엠비디 +29.82%</span><span>토모큐브 +29.69%</span><span>드림씨아이에스 +21.32%</span></div>
+          <div class="sector-stocks viz"><span style="--w:99.4%">엠비디 +29.82%</span><span style="--w:99.0%">토모큐브 +29.69%</span><span style="--w:71.1%">드림씨아이에스 +21.32%</span></div>
           <div class="sector-note">동물실험 대체와 신약 평가·재생의료 기대가 지난주부터 기관 수급과 함께 이어졌어요(문지영쌤). 엠비디는 18일에도 상한가였습니다. 등락률은 오후 브리핑 시점 값이에요.</div>
         </div>
         <div class="sector-card">
           <div class="sector-head"><div><div class="sector-name">상한가 · 급등</div><div class="sector-name-sub">바이오·유전체 중심</div></div></div>
-          <div class="sector-stocks"><span>마크로젠 +29.98%</span><span>지씨지놈 +29.96%</span><span>일양약품우 +29.97%</span><span>엠로 +29.99%</span><span>윈팩 +30.00%</span><span>인터엑스 +58.50%</span></div>
+          <div class="sector-stocks viz"><span style="--w:99.9%">마크로젠 +29.98%</span><span style="--w:99.9%">지씨지놈 +29.96%</span><span style="--w:99.9%">일양약품우 +29.97%</span><span style="--w:100.0%">엠로 +29.99%</span><span style="--w:100.0%">윈팩 +30.00%</span><span style="--w:100.0%">인터엑스 +58.50%</span></div>
           <div class="sector-note">온타이드(+29.95%)도 상한가였고, 신풍(+29.01%)·일양약품(+24.96%)이 급등했어요. 개별 사유는 원문에 없습니다(철이Bot).</div>
         </div>
         <div class="sector-card">
           <div class="sector-head"><div><div class="sector-name">약세</div><div class="sector-name-sub">지수 강세 속 소프트웨어 급락</div></div></div>
-          <div class="sector-stocks"><span>글로본 −26.17%</span><span>아우토크립트 −18.22%</span><span>다비오 −16.96%</span><span>솔루스첨단소재 −11.46%</span></div>
+          <div class="sector-stocks viz"><span class="dn" style="--w:87.2%">글로본 −26.17%</span><span class="dn" style="--w:60.7%">아우토크립트 −18.22%</span><span class="dn" style="--w:56.5%">다비오 −16.96%</span><span class="dn" style="--w:38.2%">솔루스첨단소재 −11.46%</span></div>
           <div class="sector-note">LG에너지솔루션(−0.14%)과 삼성바이오로직스(−0.87%)도 지수 강세 속에 내렸어요. 사유는 원문에 없습니다.</div>
         </div>
       </div>
@@ -1563,21 +1716,15 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[
     <div class="edu-title">480일선 — 200일선이 '1년에 한 번'이라면, 이건 '2년에 한 번'</div>
     <div class="edu-body">
       대표님은 큰 그림을 보여 주기 전에 전제부터 달았어요. 2027년에 유가와 금리가 진정된다는 것, 즉 인플레가 식고 금리가 상반기 인상 뒤 동결·인하로 가는 경로일 때 유효하다는 거예요. 그다음 자신의 MTS에서 민트색 선, <b>480일 이동평균선</b>을 가리켰습니다. 지난 480거래일, 대략 2년 가까운 종가의 평균이에요. 200일선보다 훨씬 느리게 움직이는 만큼, 지수가 이 선까지 내려오는 일은 드물다는 설명입니다.
-      <div class="edu-box formula">
-        <b>📘 대표님이 그린 시간표</b><br><br>
-        · 미국 주가지수의 200일선 이탈 → 약 1년에 1회 오는 저가매수 기회<br>
-        · 480일선 이탈 → 약 2년에 1회 오는 저가매수 기회<br>
-        · 지난 10년의 480일선 이탈 4차례: 2018 미중 무역전쟁 · 코로나 · 2022 긴축 · 2025년 4월 관세<br>
-        · 2025년 4월: 쌍바닥 뒤 턴 → 약 6개월 상승장 / 지금: 쌍바닥 → 240일선 돌파 → 200일선 저항
-      </div>
-      주말에도 같은 선을 따라 말이 이어졌어요. 19일 새벽엔 "480일선 돌파 시도", 같은 날 "240일선에 안착하면 200일선 돌파 지점이 온다", 20일엔 "200일선 아래서는 탱큐다 하고 모으는 기간"이었습니다. 정리하면 <b>긴 선 아래에서는 모으고, 200일선을 되찾는 자리에서 싣는다</b>예요. 18일에 대표님이 비중 확대 조건으로 꼽은 두 가지(200일선 돌파, 물가 안정)가 이번 주 PCE에서 한꺼번에 시험받는 셈입니다.
+      <figure class="fig"><p class="fig-t">지난 10년, 480일선을 이탈한 네 번</p><ol class="stp" aria-label="480일선 이탈 네 번"><li class="past"><i></i><span>2018 무역전쟁</span></li><li class="past"><i></i><span>코로나</span></li><li class="past"><i></i><span>2022 긴축</span></li><li class="past"><i></i><span>2025.4 관세</span></li></ol><ol class="flw pair"><li><b>200일선 이탈</b><span>약 1년에 한 번 오는 저가매수 기회</span></li><li><b>480일선 이탈</b><span>약 2년에 한 번 오는 저가매수 기회</span></li></ol><figcaption>2025년 4월에는 쌍바닥 뒤 약 6개월 상승장이 이어졌어요. 지금은 쌍바닥과 240일선 돌파를 지나 200일선에 막혀 있어요.</figcaption></figure>
+      주말에도 같은 선을 따라 말이 이어졌어요. 20일엔 "200일선 아래서는 탱큐다 하고 모으는 기간"이라고 했습니다. 정리하면 <b>긴 선 아래에서는 모으고, 200일선을 되찾는 자리에서 싣는다</b>예요. 18일에 대표님이 비중 확대 조건으로 꼽은 두 가지(200일선 돌파, 물가 안정)가 이번 주 PCE에서 한꺼번에 시험받는 셈입니다.
       <div class="edu-box tip">
         <b>💡 이 그림을 쓸 때 기억할 것</b><br><br>
         · 대표님이 단 전제 · 2027년 유가·금리 진정 — 전제가 깨지면 시간표도 달라질 수 있어요<br>
         · "작년 차트와 유사하다는 가정하에" — 과거 사례는 확률을 보여 줄 뿐 같은 길을 보장하지 않아요<br>
         · 그래서 행동은 단순하게 — 바닥을 맞히기보다 쌀 때 적립하고, 비중은 조건이 왔을 때
       </div>
-      이동평균선 자체의 뜻과 200일선을 되찾기까지 걸린 평균 기간은 허브 용어사전(10/20 · 12/1)에 있어요. 오늘의 새 각도는 <b>더 긴 선(480일)이 '기회의 빈도'를 알려 준다</b>는 점입니다.
+      이동평균선의 뜻은 10월 20일, 200일선을 되찾기까지 걸린 평균 기간은 12월 1일 리포트에서 설명했어요. 오늘의 새 각도는 <b>더 긴 선(480일)이 '기회의 빈도'를 알려 준다</b>는 점입니다.
     </div>
   </div>
 
@@ -1585,7 +1732,8 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[
     <div class="edu-tag gold">🎓 나현석쌤 12:03~12:05 · 하나증권 DIN "코스닥의 계절, 변수는 美 연기금"(12/22자)</div>
     <div class="edu-title">산타랠리는 왜 코스닥 편이었나 — 그리고 올해가 다를 수 있는 이유</div>
     <div class="edu-body">
-      <b>산타랠리</b>는 12월 마지막 5거래일과 새해 첫 2거래일에 주가가 오르는 계절성을 말해요. 하나증권은 지난 20년을 세어 봤습니다. 이 기간 코스닥은 20번 중 17번 코스피를 앞섰고, 평균 수익률은 코스닥 +2.50%, 코스피 +0.39%였어요. 지난주에도 코스닥 +5.52%, 코스피 +1.70%로 코스닥이 앞섰고, 코스닥 반도체 업종은 한 주 새 +10.04% 오른 반면 삼성전자·SK하이닉스는 9일부터 7거래일간 평균 −1.34%였습니다.
+      <b>산타랠리</b>는 12월 마지막 5거래일과 새해 첫 2거래일에 주가가 오르는 계절성을 말해요. 하나증권이 지난 20년을 세어 보니 코스닥이 코스피를 자주 앞섰어요. 지난주에도 코스닥 반도체 업종은 +10.04% 오른 반면 삼성전자·SK하이닉스는 7거래일간 평균 −1.34%였습니다.
+      <div class="fig-2"><figure class="fig"><p class="fig-t">20번 중 17번, 코스닥이 앞섰다</p><div class="dts" role="img" aria-label="20번 중 17번"><i class="hot"></i><i class="hot"></i><i class="hot"></i><i class="hot"></i><i class="hot"></i><i class="hot"></i><i class="hot"></i><i class="hot"></i><i class="hot"></i><i class="hot"></i><i class="hot"></i><i class="hot"></i><i class="hot"></i><i class="hot"></i><i class="hot"></i><i class="hot"></i><i class="hot"></i><i></i><i></i><i></i></div><figcaption>점 하나가 한 해의 산타랠리예요.</figcaption></figure><figure class="fig"><p class="fig-t">평균 수익률(%)</p><div class="hbs"><div class="hb hot"><span>코스닥 20년</span><div><i style="width:45.3%"></i></div><b>+2.50</b></div><div class="hb"><span>코스피 20년</span><div><i style="width:7.1%"></i></div><b>+0.39</b></div><div class="hb hot"><span>코스닥 지난주</span><div><i style="width:100.0%"></i></div><b>+5.52</b></div><div class="hb"><span>코스피 지난주</span><div><i style="width:30.8%"></i></div><b>+1.70</b></div></div><figcaption>위 두 줄은 산타랠리 기간의 20년 평균이에요.</figcaption></figure></div>
       <div class="edu-box formula">
         <b>📘 DIN이 단 단서</b><br><br>
         · 올해 코스닥은 18일까지 전년 말 대비 −19.29% → 낙폭이 10% 넘었던 다섯 해의 연말연초 평균은 −0.90%<br>
@@ -1597,7 +1745,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[
       <details class="acc">
         <summary class="acc-head">밝쌤이 더한 근거 · 1월부터 늘어나는 중소형주 리포트</summary>
         <div class="acc-body">
-          내년 1월부터 국내 대형 증권사 10곳이 중소형주 리서치 보고서 발간 비중을 25%로 늘리는 제도가 추진돼요. 대형주에 몰렸던 리포트가 중소형주로 넓어지면 개인의 정보 접근성이 나아지고, 실적이 있는데도 관심을 못 받던 기업이 재평가받을 수 있다는 거예요. 기관 수급이 들어올 계기도 됩니다. 밝쌤은 정부의 코스닥 활성화 정책과 맞물려 로봇·바이오·화장품 같은 성장 중소형주로 자금이 나뉠 가능성을 짚었어요. 지식허브 원칙 '순환매 대비'(강조 14회 · 적용 12회, KB 12/18 집계 기준)와 같은 방향이지만, 추격이 아니라 미리 공부해 두는 쪽입니다.
+          내년 1월부터 국내 대형 증권사 10곳이 중소형주 리서치 보고서 발간 비중을 25%로 늘리는 제도가 추진돼요. 대형주에 몰렸던 리포트가 중소형주로 넓어지면 개인의 정보 접근성이 나아지고, 실적이 있는데도 관심을 못 받던 기업이 재평가받을 수 있다는 거예요. 기관 수급이 들어올 계기도 됩니다. 밝쌤은 정부의 코스닥 활성화 정책과 맞물려 로봇·바이오·화장품 같은 성장 중소형주로 자금이 나뉠 가능성을 짚었어요. 급하게 따라 사자는 말이 아니라 미리 공부해 두자는 쪽입니다.
         </div>
       </details>
     </div>
@@ -1610,11 +1758,11 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[
       18일(현지) 마러라고 회담 뒤 두 신문의 1면 제목은 "안보 물꼬 텄지만… 통상 '새 청구서'"(한국경제), "대미투자 보따리 풀었지만… 끝없는 美청구서"(매일경제)였어요. 두 정상은 핵추진 잠수함과 우라늄 농축·사용후핵연료 재처리를 다루는 안보 협의를 조속히 재개하기로 했고, 조선 협력 논의도 이어 가요. 그런데 트럼프 대통령은 올해 1~10월 대미 무역적자 900억 달러를 직접 꺼내며, 해결되지 않으면 주한미군이 떠날 수 있다는 취지로 압박했습니다.
       <div class="edu-box formula">
         <b>📘 반도체에 걸린 두 가지</b><br><br>
-        · VEU(검증된 최종 사용자) → 연간 허가제: 삼성전자·SK하이닉스 중국 공장의 미국산 장비 반입 허가가 12월 31일 만료<br>
-        · 왜 중요한가: 낸드 식각장비는 램리서치·어플라이드머티어리얼즈 합산 점유율 75% · 우시(D램)·시안(낸드)을 단기간에 대체하기 어려움<br>
+        · 장비 반입 허가: VEU(검증된 최종 사용자) 방식이 연간 허가제로 바뀌었고, 우시(D램)·시안(낸드) 공장은 단기간에 대체하기 어려움<br>
         · CTS 보고서(제안 단계): 미국이 승인한 곳에만 HBM 판매, HBM 패키징·TC본더까지 통제 거론<br>
         · 동맹국 AI칩 생산 연산능력은 중국의 73배, 실제 활용 연산력은 8배 → 우회 확보를 막자는 구상
       </div>
+      <figure class="fig"><p class="fig-t">장비 허가가 협상 카드가 되는 길</p><ol class="flw"><li><b>12월 31일</b><span>중국 공장의 미국산 장비 반입 허가가 끝나요</span></li><li><b>미국산 75%</b><span>낸드 식각장비는 미국 두 회사가 대부분이에요</span></li><li><b>추가 투자 요구</b><span>연장을 조건으로 미국 내 투자를 요구할 수 있어요</span></li></ol></figure>
       멘토가 짚은 핵심은 <b>장비 반입 허가가 협상의 지렛대</b>가 될 수 있다는 점이에요. 러트닉 상무장관과 그리어 USTR 대표가 중국 내 공장을 문제 삼고 있어, 허가 연장을 미끼로 미국 내 생산시설 확충이나 추가 투자를 요구할 가능성이 거론됩니다. 같은 날 아침 멘토가 올린 '미 상원, 中 첨단 AI칩 수출통제법 만장일치 통과'도 같은 흐름이에요. 반대로 백악관 발표 속 숫자는 기회 쪽이에요. 대표님은 원전·LNG·전력 인프라·파운드리 장비·조선·방산을 주목 산업으로 꼽으며, 미국이 AI를 위해 반도체뿐 아니라 전력 공급 인프라를 국가 전략의 핵심으로 삼았다는 점을 강조했어요. 다만 기존 약속과 기업별 계획을 모은 것이라 모두 신규·확정 금액은 아니고, 알래스카 LNG는 한국 정부가 사업성 검토가 필요하다는 입장이라는 단서도 함께 옮겼습니다.
     </div>
   </div>
@@ -1623,13 +1771,9 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[
     <div class="edu-tag green">🧠 오늘의 용어 · 임희성 멘토 10:47~10:49 "D램 시장, 내년 첫 1조 달러"(옴디아 20일 보고서)</div>
     <div class="edu-title">D램의 두 가격 — 시세가 내리는데 매출 전망은 오르는 이유</div>
     <div class="edu-body">
-      D램 가격에는 두 가지가 있어요. <b>고정거래가격(계약가)</b>은 삼성전자·SK하이닉스 같은 제조사와 빅테크·PC 업체 같은 큰손이 한 달이나 분기 단위로 미리 약속한 대량 납품 단가예요. 전체 거래의 90% 안팎이라 실적의 뼈대가 됩니다. <b>현물가</b>는 유통 시장에서 그때그때 사고파는 단기 시세로, 비중은 작지만 수요가 식었는지 재고가 쌓였는지를 먼저 보여 주는 민감한 신호예요.
-      <div class="edu-box formula">
-        <b>📘 지금의 엇갈림</b><br><br>
-        · 현물가: 하락 추세 — PC·스마트폰 업체 구매 축소, 유통업체 연말 재고 조정<br>
-        · 계약가: 강세 — AI 서버의 범용 D램 수요, 3~5년 장기공급계약(LTA), 북미 빅테크가 중국 주문 감소분을 상당 부분 상쇄<br>
-        · 옴디아 전망: 내년 D램 매출 +66.8%로 첫 1조 달러 돌파 = ASP(평균판매가격) +40.9% × 출하량 +18.4%
-      </div>
+      D램 가격에는 두 가지가 있어요. <b>고정거래가격(계약가)</b>은 삼성전자·SK하이닉스 같은 제조사와 빅테크·PC 업체 같은 큰손이 한 달이나 분기 단위로 미리 약속한 대량 납품 단가예요. 실적의 뼈대가 되는 가격입니다. <b>현물가</b>는 유통 시장에서 그때그때 사고파는 단기 시세로, 비중은 작지만 수요가 식었는지 재고가 쌓였는지를 먼저 보여 주는 민감한 신호예요.
+      <figure class="fig"><p class="fig-t">D램 거래의 대부분은 계약가</p><div class="spl" role="img" aria-label="계약가 90% 안팎, 나머지 현물가"><div class="a" style="flex:90 1 0"><i></i><b>계약가 90% 안팎 · 강세</b></div><div class="b" style="flex:10 1 0"><i></i><b>현물가</b></div></div><figcaption>계약가는 AI 서버 수요와 3~5년 장기공급계약이 받치고, 현물가는 PC·스마트폰 업체의 구매 축소와 연말 재고 조정으로 내리고 있어요.</figcaption></figure>
+      <figure class="fig"><p class="fig-t">내년 D램 매출이 처음 1조 달러를 넘는 셈법</p><ol class="flw calc"><li><b>가격 +40.9%</b><span>평균판매가격</span></li><li><b>출하량 +18.4%</b><span>파는 물량</span></li><li><b>매출 +66.8%</b><span>첫 1조 달러 돌파 전망</span></li></ol><figcaption>옴디아 20일 보고서 전망이에요.</figcaption></figure>
       멘토의 비유는 이랬어요. "VIP 라운지(HBM)만 화려하다고 건물 로비와 복도(범용 D램)가 사라지는 건 아니다." AI 연산이 커질수록 데이터를 오가게 하는 기본 체력도 함께 늘어야 한다는 뜻이에요. 그래서 <b>현물가 하락만 보고 '메모리 정점'을 말하기 전에, 거래의 대부분인 계약가가 어느 쪽인지</b>를 먼저 봐야 합니다. 18일 마이크론이 숫자는 이기고 주가는 졌던 것처럼, 메모리 주가는 이 두 가격 사이의 기대를 오가요. 오늘 아침 멘토가 함께 올린 "내년 D램값 40% 넘게 더 오른다", "신규 팹 가동해도 메모리 부족 지속" 기사도 계약가 쪽 이야기입니다.
     </div>
   </div>
@@ -1680,7 +1824,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[
     </div>
     <div class="check-item">
       <div class="check-icon dont">✕</div>
-      <div><b>현대차·오가노이드 급등을 다음 날 따라 사기 금지</b> — 하루 15%·30%가 오른 자리예요. '추격매수 자제'는 강조 11회 · 체크리스트 적용 84회입니다(KB 12/18 집계 기준)</div>
+      <div><b>현대차·오가노이드 급등을 다음 날 따라 사기 금지</b> — 하루 15%·30%가 오른 자리예요. 대표님이 최근 3개월간 12번 강조해 온 원칙이에요</div>
     </div>
     <div class="check-item">
       <div class="check-icon dont">✕</div>
@@ -1702,6 +1846,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[
   </div>
 <div class="section-body">
 
+  <div class="cal"><div class="cd today"><b>21</b><small>월</small><span>코스피 +2.72%</span></div><div class="cd "><b>22</b><small>화</small><span>이스라엘 정상회담</span></div><div class="cd key"><b>23</b><small>수</small><span>미국 PCE 물가</span></div><div class="cd "><b>24</b><small>목</small><span>미국 조기 폐장</span></div><div class="cd off"><b>25</b><small>금</small><span>한·미 휴장</span></div><div class="cd "><b>28</b><small>월</small><span>배당 매수 마감</span></div><div class="cd "><b>29</b><small>화</small><span>하이닉스 배당</span></div><div class="cd "><b>30</b><small>수</small><span>FOMC 의사록</span></div><div class="cd off"><b>31</b><small>목</small><span>휴장 · 장비 허가 만료</span></div><div class="cd off"><b>1</b><small>금</small><span>새해 첫날</span></div></div>
   <div class="watch-card">
     <div class="key-row">
       <div class="key-num" style="background:var(--purple-bg);color:var(--purple)">🤝</div>
@@ -1823,8 +1968,20 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[
   <cite>— 이혜나 대표님, 2026년 12월 21일 오후 9시 39분</cite>
 </div>
 
-</div>
+<section class="source-basis" id="basis" aria-labelledby="basis-title">
+<h2 id="basis-title">자료 기준</h2>
+<ul>
+<li><b>다룬 글</b>18일 리포트 뒤에 올라온 18일 밤 글(18:49~22:17, 30건), 19~20일 주말 글(102건), 21일 글(153건)이에요.</li>
+<li><b>국내 지수·수급</b>철이Bot 15:42 마감 브리핑이고 수급은 잠정치예요. KRX 증시 Brief는 이날 올라오지 않았어요.</li>
+<li><b>환율·미국 지표</b>원/달러는 서울 15:30 종가, 미국 지표는 12월 18일(현지) 마감이에요.</li>
+<li><b>장중 흐름</b>10:06 값은 문지영쌤 오전 브리핑, 고가와 종가는 철이Bot이에요. 14:21 값(5,290.31)은 종가와 거의 같아 표시하지 않았어요.</li>
+<li><b>서로 다른 수치</b>현대차 등락률은 철이Bot +15.23%, 밝쌤 +15.05%(31만3,500원)로 달라 둘 다 적었어요.</li>
+<li><b>쓰지 않은 수치</b>한국경제 21일자 1면 마켓 인덱스(코스피 5,150.48 +86.16)는 주간 변동이라 일간 등락으로 쓰지 않았어요. 12월 1~20일 수출 실적은 대화방에 올라오지 않았어요.</li>
+<li><b>횟수</b>대표님이 강조한 횟수는 방에 직접 쓰신 글을 날짜로 센 것이라, 하루에 여러 번이면 한 번이에요.</li>
+</ul>
+</section>
 
+</div>
 <div class="report-footer">
   <div class="logo serif">From Us</div>
   <p>프롬어스 Daily Report · 2026.12.21 (월)</p>
