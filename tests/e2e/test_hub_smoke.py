@@ -24,6 +24,12 @@ def boot(page, site_url, frag=""):
     return errors
 
 
+def boot_until_build_check(page, site_url):
+    """앱은 뜨고 4초 뒤 version.json 을 한 번만 확인한다. 느린 서버에서는 boot() 가 끝나기 전에 지나가므로 먼저 기다리기 시작한다."""
+    with page.expect_response("**/version.json*", timeout=30000):
+        boot(page, site_url)
+
+
 def without_sw(page):
     """서비스워커가 받는 요청은 page.route 로 막을 수 없다."""
     page.add_init_script("delete Navigator.prototype.serviceWorker")
@@ -115,12 +121,11 @@ def test_service_worker_registers(page, site_url):
 @pytest.mark.parametrize("newer", [True, False])
 def test_update_toast_only_when_data_changed(page, site_url, newer):
     """version.json 응답만 가로챈다(파일 무변경·병렬 안전)."""
-    boot(page, site_url)
-    today = "kb.today.0000000000.json" if newer else page.evaluate("KB_URL.today")
-    page.route("**/version.json*", lambda r: r.fulfill(status=200, content_type="application/json",
-                                                       body=json.dumps({"today": today, "generated": "2099-01-01 00:00"})))
-    with page.expect_response("**/version.json*", timeout=10000):
-        pass
+    def answer(route):
+        real = route.fetch().json()
+        route.fulfill(json={**real, "today": "kb.today.0000000000.json" if newer else real["today"], "generated": "2099-01-01 00:00"})
+    page.route("**/version.json*", answer)
+    boot_until_build_check(page, site_url)
     page.wait_for_timeout(300)
     assert page.locator("#fu-toast").count() == (1 if newer else 0)
 
@@ -162,9 +167,7 @@ def test_missing_file_in_the_current_build_does_not_loop(page, site_url):
 
 
 def test_app_left_open_overnight_notices_the_new_build(page, site_url):
-    boot(page, site_url)
-    with page.expect_response("**/version.json*", timeout=10000):
-        pass
+    boot_until_build_check(page, site_url)
     assert page.locator("#fu-toast").count() == 0
     page.route("**/version.json*", lambda r: r.fulfill(status=200, content_type="application/json", body='{"today": "kb.today.0000000000.json"}'))
     page.evaluate("lastBuildCheck = 0; document.dispatchEvent(new Event('visibilitychange'))")
