@@ -7,7 +7,7 @@ import collections
 import datetime
 import re
 
-from hublib.config import SECTOR_THEME, STOCK_ALIASES
+from hublib.config import SECTOR_THEME, STOCK_ALIASES, TITLE_THEME, is_supply_card
 from hublib.parse import sector_theme
 from hublib.stocknames import pct_of
 from hublib.textkit import around, clip, flat, person
@@ -16,6 +16,7 @@ SHARDS = "abcdefgh"
 TEXT_MAX, CHAT_MAX, LINE_MAX = 240, 320, 90
 NEWS_KEEP = 30
 RECENT_DAYS = 30
+PEER_DAYS, PEERS_KEEP = 90, 6
 LINE_DAYS = 14                   # 이 안에 나온 종목만 색인에 한 줄 소식을 싣는다(부트 크기)
 BOT = "김병철(봇)"
 OPINIONS = ("view", "position")
@@ -23,7 +24,8 @@ OPINIONS = ("view", "position")
 COMMON_WORDS = {"대상", "레이", "전방", "신원", "동양", "대원", "국보", "유니온", "진도", "서연", "화신", "선진", "한창", "나무가", "소프트센",
                 "이루온", "사람인", "더존", "아이콘", "국동", "보락", "우진", "대유", "태양", "한국", "두산", "한화", "카페24", "원",
                 "디아이", "성안", "미래산업", "남성", "세방", "조비", "코리아나", "머니무브", "모나리자", "TP", "SHD"}
-THEMES = {theme for _, theme in SECTOR_THEME}
+THEMES = {theme for _, theme in SECTOR_THEME + TITLE_THEME}
+_TITLE_PARTS = re.compile(r"[·/&+,]")
 SPOKEN = {"하이닉스": "SK하이닉스", "엔솔": "LG에너지솔루션", "알파벳": "구글", "포스코홀딩스": "POSCO홀딩스", "유가": "원유/유가",
           "금값": "금(Gold)", "삼성SDS": "삼성에스디에스", "한화에어로": "한화에어로스페이스", "레인보우로보": "레인보우로보틱스", "두산에너빌": "두산에너빌리티"}
 _PARTICLE = (r"(?=$|[^가-힣A-Za-z0-9]|[은는이가을를의도와과로에만]|까지|보다|부터|처럼|이나|나 |랑|한테|마저|조차|였|이었|입니|예요|이에|주가|주식|실적"
@@ -182,8 +184,32 @@ def _index_row(name, rows, pct, latest):
             **({"p": pct} if pct else {}), **({"x": line} if line else {}), **({"xd": day} if day and day != top["d"] else {})}
 
 
+def sector_themes(title):
+    """카드 제목 → 섹터 목록. '자동차 · 로봇' 처럼 여럿을 적은 제목은 부분마다 읽는다. 순매수 상위·약세 종목 카드는 서로 관계없는 종목이라 빈 목록."""
+    if is_supply_card(title):
+        return []
+    return list(dict.fromkeys(t for part in _TITLE_PARTS.split(title) if (t := sector_theme(part)) in THEMES))
+
+
+def _peers(rows, latest):
+    """{종목: [[함께 나온 종목, 횟수]]} — 최근 PEER_DAYS 일 동안 같은 카드에 두 번 이상 나온 것."""
+    since = (latest - datetime.timedelta(days=PEER_DAYS)).isoformat()
+    cards = collections.defaultdict(set)
+    for name, own in rows.items():
+        for r in own:
+            if r["k"] == "card" and r["d"] >= since and sector_themes(r["t"]):
+                cards[(r["id"], r["t"])].add(name)
+    pairs = collections.defaultdict(collections.Counter)
+    for names in cards.values():
+        for name in names:
+            pairs[name].update(names - {name})
+    return {n: [[p, k] for p, k in sorted(c.items(), key=lambda x: (-x[1], x[0]))[:PEERS_KEEP] if k > 1] for n, c in pairs.items()}
+
+
 def _sectors(rows):
-    themes = collections.Counter(t for t in (sector_theme(r["t"]) for r in rows if r["k"] == "card") if t in THEMES)
+    """여러 섹터를 묶은 카드로는 이 종목이 어느 쪽인지 알 수 없다 — 한 섹터만 다룬 카드가 있으면 그것만 센다."""
+    named = [t for r in rows if r["k"] == "card" and (t := sector_themes(r["t"]))]
+    themes = collections.Counter(t for ts in [n for n in named if len(n) == 1] or named for t in ts)
     return [t for t, _ in themes.most_common(4)]
 
 
@@ -196,5 +222,6 @@ def build_stockbook(reports, chat, book):
     tickers = _latest_tickers(reports, book)
     index = [_index_row(n, v, _latest_pct(v, n, tickers), latest) for n, v in rows.items()]
     chat_stocks = chat.get("stocks") or {}
-    detail = {n: {"rows": v, "news": _news((chat_stocks.get(n) or {}).get("news")), "sectors": _sectors(v)} for n, v in rows.items()}
+    peers = _peers(rows, latest)
+    detail = {n: {"rows": v, "news": _news((chat_stocks.get(n) or {}).get("news")), "sectors": _sectors(v), "peers": peers.get(n) or []} for n, v in rows.items()}
     return {"index": sorted(index, key=lambda s: (-s["r"], -s["c"], s["n"])), "detail": detail}

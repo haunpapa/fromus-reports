@@ -167,6 +167,57 @@ mark{background:var(--marker);color:var(--marker-ink);padding:0 1px;}
 .flow-table th:first-child{text-align:left;color:var(--ink-3);}
 .flow-table .hint{margin-top:8px;}
 
+/* ── 선 그래프 ── */
+.chart{margin-top:10px;}
+.chart-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+.chart-read{min-height:52px;font-size:15px;line-height:1.7;color:var(--ink-2);}
+.chart-read b{font-size:17px;color:var(--ink);}
+.linkbtn{display:block;padding:0;border:0;background:none;font-size:14.5px;color:var(--mint-ink);text-decoration:underline;text-underline-offset:3px;}
+.chart-range{flex:none;display:flex;gap:12px;}
+.chart-range button{min-height:36px;padding:0 2px;border:0;background:none;font-size:14px;color:var(--ink-3);}
+.chart-range button[aria-pressed="true"]{color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:6px;}
+.chart-area{position:relative;touch-action:pan-y;cursor:crosshair;}
+.chart-plot{position:relative;height:210px;padding:24px 0;}
+.chart-in{position:relative;height:100%;border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+.chart-in svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;}
+.chart-in path{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke;}
+.chart-hi,.chart-lo{position:absolute;right:0;font-size:12.5px;line-height:20px;color:var(--ink-3);}
+.chart-hi{top:2px;} .chart-lo{bottom:2px;}
+.chart-dot{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px var(--bg);}
+.chart-marks{display:block;width:100%;height:34px;border-bottom:1px solid var(--line);}
+.chart-marks rect{fill:var(--mint-ink);}
+.chart-cross{position:absolute;top:24px;bottom:0;width:1px;background:var(--ink-3);pointer-events:none;}
+.chart-x{position:relative;height:22px;margin-top:4px;font-size:12.5px;color:var(--ink-3);}
+.chart-x span{position:absolute;white-space:nowrap;}
+
+/* ── 흐름 ── */
+.seg a{flex:none;padding:9px 1px;border-bottom:2px solid transparent;font-size:15px;color:var(--ink-3);text-decoration:none;white-space:nowrap;}
+.seg a[aria-current]{border-bottom-color:var(--ink);color:var(--ink);font-weight:700;}
+.sector-line{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-top:4px;}
+.spark{flex:none;display:flex;align-items:flex-end;gap:2px;height:26px;border-bottom:1px solid var(--line);}
+.spark i{width:7px;border-radius:2px 2px 0 0;background:var(--mint-ink);}
+.cols{display:flex;gap:6px;margin:14px 0 8px;font-size:12.5px;text-align:center;}
+.cols li{flex:1;min-width:0;}
+.col-bar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:120px;padding-top:20px;border-bottom:1px solid var(--ink-3);}
+.col-v{line-height:20px;margin-top:-20px;color:var(--ink-2);}
+.col-bar i{flex:none;width:100%;max-width:24px;border-radius:4px 4px 0 0;background:var(--mint-ink);}
+.col-m{display:block;margin-top:4px;color:var(--ink-3);}
+.col-n{display:block;font-size:12px;}
+.card-stocks{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14.5px;}
+.card-stocks a{text-underline-offset:3px;}
+.principle{border-bottom:1px solid var(--line);}
+.principle summary{padding:13px 0;cursor:pointer;list-style:none;}
+.principle summary::-webkit-details-marker{display:none;}
+.principle .row-q::after{content:'';display:inline-block;width:7px;height:7px;margin:0 2px 3px 9px;border-right:1.6px solid var(--ink-3);border-bottom:1.6px solid var(--ink-3);transform:rotate(45deg);}
+.principle[open] .row-q::after{margin-bottom:-1px;transform:rotate(225deg);}
+.principle summary:hover .name{text-decoration:underline;text-underline-offset:4px;}
+.principle ul{padding:0 0 6px 14px;border-left:2px solid var(--mint-line);}
+.entry blockquote{margin-top:4px;color:var(--ink-2);}
+.points{margin-top:4px;font-size:14.5px;}
+.points summary{padding:5px 0;color:var(--mint-ink);cursor:pointer;}
+.points li+li{margin-top:6px;}
+.btn.wide{width:100%;margin-top:14px;}
+
 /* ── 목록 ── */
 .row{display:flex;align-items:flex-start;gap:12px;border-bottom:1px solid var(--line);}
 .row:last-child{border-bottom:0;}
@@ -312,6 +363,7 @@ mark{background:var(--marker);color:var(--marker-ink);padding:0 1px;}
   <nav id="nav" aria-label="메뉴">
     <a href="#today" data-nav="today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg><span>오늘</span></a>
     <a href="#mine" data-nav="mine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M7.5 15l3.6-4.2 3 2.4L19 7.5"/></svg><span>내 종목</span></a>
+    <a href="#trend" data-nav="trend"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 19v-5M10 19V9.5M14.5 19v-7M19 19V5"/></svg><span>흐름</span></a>
     <a href="#find" data-nav="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.5 15.5L20 20"/></svg><span>찾기</span></a>
     <a href="#agenda" data-nav="agenda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 6h15v13.5h-15zM4.5 10.2h15M8.5 3.8V7M15.5 3.8V7"/></svg><span>일정</span></a>
     <a href="#review" data-nav="review"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l4.6 4.6L19.5 6.7"/></svg><span>복습</span></a>
@@ -322,6 +374,7 @@ mark{background:var(--marker);color:var(--marker-ink);padding:0 1px;}
     <div class="view" id="view-today"></div>
     <div class="view" id="view-mine"></div>
     <div class="view" id="view-stock"></div>
+    <div class="view" id="view-trend"></div>
     <div class="view" id="view-find"></div>
     <div class="view" id="view-agenda"></div>
     <div class="view" id="view-review"></div>

@@ -40,6 +40,9 @@ QUOTES = {"asof": {"date": "2026-12-21", "intraday": False}, "kr": {"현대차":
           "etf_asof": {"date": "2026-12-21", "intraday": False}, "etf": {}, "us": {"애플": [342.0, 1.2, "2026-12-21", "$", False]}}
 
 
+TREND = {"views": [{"d": "2026-12-21"}], "sectors": [{"last": "2026-12-21"}]}
+
+
 def _board(reports=None, **kw):
     from hublib.board import build_board
     reports = reports if reports is not None else [_daily(d) for d in DAYS]
@@ -129,12 +132,29 @@ def test_empty_site_builds():
 
 def _levels(board, today=TODAY, **build):
     from hublib.health import check
-    return {p["key"]: p["level"] for p in check(board, {"to": "2026-12-21", **build}, today)}
+    return {p["key"]: p["level"] for p in check({"trend": TREND, **board}, {"to": "2026-12-21", **build}, today)}
+
+
+def _charted(board):
+    from hublib.board import with_charts
+    return with_charts(board, {"현대차": {"d": ["2026-12-18", "2026-12-21"], "v": [260000, 300000]}})
 
 
 def test_health_ok_only_warns_about_missing_ai():
-    assert _levels(_board()) == {"ai": "warn"}
-    assert _levels({**_board(), "ai_date": "2026-12-21"}) == {}
+    assert _levels(_charted(_board())) == {"ai": "warn"}
+    assert _levels({**_charted(_board()), "ai_date": "2026-12-21"}) == {}
+
+
+def test_health_warns_when_price_charts_are_missing():
+    assert _levels(_board())["charts"] == "warn"
+
+
+@pytest.mark.parametrize("trend,key,level", [
+    ({"views": []}, "views", "warn"), ({"views": [{"d": "2026-12-18"}]}, "views", "warn"),
+    ({"sectors": []}, "sectors", "fail"), ({"sectors": [{"last": "2026-12-01"}]}, "sectors", "fail")])
+def test_health_notices_when_trend_stops(trend, key, level):
+    """섹터 카드 제목 형식이 바뀌면 흐름 화면은 조용히 옛날 내용만 보여 주게 된다."""
+    assert _levels({**_charted(_board()), "trend": {**TREND, **trend}})[key] == level
 
 
 @pytest.mark.parametrize("change,key", [

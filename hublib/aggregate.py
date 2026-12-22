@@ -190,17 +190,17 @@ def aggregate(reports, window_days=31, resolve=_split_names):
             pool = []
             pool += [(a["text"], "체크리스트") for a in r["actions"]]
             pool += [(s["title"] + " — " + s["desc"], "주간전략") for s in r["strategy"]]
-            pool += [(i["quote"], "대표님") for i in r["insights"] if i["quote"]]
-            pool += [(k["title"] + " — " + k["desc"], "핵심메시지")
+            pool += [(i["quote"], "대표님", i["name"]) for i in r["insights"] if i["quote"]]
+            pool += [(k["title"] + " — " + k["desc"], "핵심메시지", i["name"])
                      for i in r["insights"] for k in i["key_messages"]]
-            for text, src in pool:
+            for text, src, *by in pool:                       # by: 말한 사람 — '대표님' 은 발언 칸의 이름일 뿐 다른 쌤의 말도 들어 있다
                 if text and PRINCIPLE_SELF_REF.search(text):
                     # 리포트가 스스로 쓴 '누적 N회 … 집계 기준' 절은 떼고 센다 — 그대로 세면 카운터가 부풀고,
                     # 줄째 버리면 앞쪽의 진짜 실천 문장까지 빠진다
                     text = strip_self_ref(text)
                 if text and any(k in text for k in keys):
                     occ.append({"date": label, "sort_date": r["sort_date"], "rtype": r["type"], "id": r["id"],
-                                "text": text[:200], "source": src})
+                                "text": text[:200], "source": src, **({"by": by[0]} if by else {})})
         if occ:
             # 날짜 중복 정리
             seen = set(); uniq = []

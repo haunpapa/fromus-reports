@@ -8,6 +8,8 @@ import datetime
 
 FAIL_RUN = 3                    # 연속 이만큼 비면 끊긴 것으로 본다
 STALE_CARD_DAYS = 7
+STALE_SECTOR_DAYS = 10
+CHART_SHARE = 0.8                # 시세표에 있는 종목 가운데 그래프 자료가 이보다 적으면 원본을 의심한다
 REPORT_GAP_DAYS = 5
 CHAT_GAP_DAYS = 7
 FEEDS = (("flow", "투자자별 수급"), ("actions", "할 일·하지 말 것"), ("quiz", "복습 퀴즈"), ("headline", "핵심 한 줄"),
@@ -44,6 +46,23 @@ def _screen_problems(board, latest):
     return out
 
 
+def _trend_problems(trend, latest):
+    out = []
+    if not trend["views"] or trend["views"][0]["d"] < latest:
+        out.append(_p("warn", "views", f"대표님 관점이 {trend['views'][0]['d'] if trend['views'] else '한 번도 없음'}에서 멈춰 있습니다"))
+    last = max((s["last"] for s in trend["sectors"]), default="")
+    if not last or _gap(latest, last) > STALE_SECTOR_DAYS:
+        out.append(_p("fail", "sectors", f"섹터 카드가 {last or '한 번도 없음'} 이후로 없습니다 — 카드 제목 형식이 바뀌었는지 확인하세요"))
+    return out
+
+
+def _chart_problems(board):
+    details = {n: d for shard in board["stocks"].values() for n, d in shard.items()}
+    listed = [n for n in details if n in board["quotes"]["kr"]]
+    drawn = sum("px" in details[n] for n in listed)
+    return [_p("warn", "charts", f"주가 그래프 자료가 국내 {len(listed)}종목 가운데 {drawn}종목뿐입니다")] if drawn < len(listed) * CHART_SHARE else []
+
+
 def _outside_problems(board, latest, today):
     out, quotes = [], board["quotes"]
     if not quotes["kr"] or not quotes.get("listed") or quotes["asof"]["date"] < latest:
@@ -69,7 +88,8 @@ def check(board, build, today):
     if not board["coverage"]:
         return [*parse, _p("fail", "report", "데일리 리포트가 하나도 없습니다")]
     latest = board["coverage"][-1]["id"]
-    return [*parse, *_feed_problems(board["coverage"]), *_screen_problems(board, latest), *_outside_problems(board, latest, today)]
+    return [*parse, *_feed_problems(board["coverage"]), *_screen_problems(board, latest), *_trend_problems(board["trend"], latest),
+            *_chart_problems(board), *_outside_problems(board, latest, today)]
 
 
 def to_markdown(problems):

@@ -19,6 +19,7 @@ from hublib.config import _today_kst
 
 FILE_URL = "https://raw.githubusercontent.com/FinanceData/fdr_krx_data_cache/refs/heads/master/data/listing/krx/{}.csv"
 BARS_URL = "https://fchart.stock.naver.com/sise.nhn?timeframe=day&count=30&requestType=0&symbol={}"
+PRICES_URL = BARS_URL.replace("count=30", "count=300")      # 그래프용 — 한 해 남짓
 LOOKBACK_DAYS = 14                        # 명절 연휴를 넘길 만큼
 RATE_COLUMNS = ("ChangesRatio", "ChagesRatio", "ChangeRatio")      # 라이브러리 판마다 이름이 다르다
 AFTER_HOURS_SHARE = 0.05                  # Close 가 공식 종가와 다른 종목이 이보다 많으면 시간외에 만든 파일
@@ -143,6 +144,18 @@ def daily_bars(code):
     """네이버 일봉 → {날짜: 거래량}. 가격은 야간 거래까지 섞여 있어 쓰지 않는다."""
     bars = re.findall(r'data="(\d{4})(\d\d)(\d\d)\|(?:[^|"]*\|){4}(\d+)"', fetch_text(BARS_URL.format(code), "euc-kr"))
     return {f"{y}-{m}-{d}": float(volume) for y, m, d, volume in bars}
+
+
+def has_ended(day, now):
+    """국내 장이 끝난 날인가 (now: 한국 시각)."""
+    today = now.date().isoformat()
+    return day < today or (day == today and now.time() >= SETTLED_AT)
+
+
+def daily_prices(code):
+    """네이버 일봉 → [(날짜, 가격)]. 액면분할이 반영돼 있고 빠진 날이 없다. 야간 거래 가격이라 공식 종가와 조금 다르다(charts 가 맞춘다)."""
+    bars = re.findall(r'data="(\d{4})(\d\d)(\d\d)\|(?:[^|"]*\|){3}(\d+)\|', fetch_text(PRICES_URL.format(code), "euc-kr"))
+    return [(f"{y}-{m}-{d}", int(price)) for y, m, d, price in bars if int(price)]
 
 
 def daily_volume(code, day):

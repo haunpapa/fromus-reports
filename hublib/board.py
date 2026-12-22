@@ -25,7 +25,8 @@ def _split_action(text):
     return {"t": head.strip(), "why": why.strip()}
 
 
-def _indices(indicators):
+def report_indices(indicators):
+    """리포트 상단 지표 가운데 코스피·코스닥·원/달러 → [{n, v, p, c}]."""
     out = []
     for name, pattern in _INDEX_LABELS:
         ind = next((i for i in indicators or [] if pattern.match(i.get("label") or "") and i.get("value")), None)
@@ -43,7 +44,7 @@ def _report_view(r):
     return {**{k: r.get(k, "") for k in REPORT_FIELDS}, "weekday": r.get("weekday", ""), "subhead": r.get("subhead", ""),
             "lines": list(r.get("headline_lines") or []),
             "quote": {k: (r.get("quote") or {}).get(k, "") for k in ("text", "cite")},
-            "actions": acts, "indices": _indices(r.get("indicators"))}
+            "actions": acts, "indices": report_indices(r.get("indicators"))}
 
 
 def _flow_day(r):
@@ -110,3 +111,8 @@ def build_board(reports, chat, quotes, book, build):
              "quotes_asof": quotes["asof"]}
     shards = {s: {n: v for n, v in stockbook["detail"].items() if shard_of(n) == s} for s in SHARDS}
     return {"today": today, "stocks": shards, "quotes": quotes, "find": recent, "findold": old, "quiz": quiz, "coverage": _coverage(dailies)}
+
+
+def with_charts(board, charts):
+    """종목 기록에 그래프 자료(px)를 붙인다."""
+    return {**board, "stocks": {s: {n: {**d, "px": charts[n]} if n in charts else d for n, d in shard.items()} for s, shard in board["stocks"].items()}}

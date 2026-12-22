@@ -6,6 +6,7 @@ __pycache__/
 build/_probe_*
 build/parse_cache.json
 build/price_cache.json
+build/krx_closes.json.gz
 build/kb_summary.json
 build/ai_cache.json
 hub_preview.html
@@ -29,3 +30,4 @@ build/e2e_timing.json
 
 # 브레인스토밍 비주얼 컴패니언 (로컬 전용)
 .superpowers/
+.coverage
