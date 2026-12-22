@@ -3,6 +3,7 @@
 import glob
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -20,6 +21,17 @@ def test_concat_app_js_is_in_filename_order_and_complete():
         i = js.find(body)
         assert i > pos, f"{os.path.basename(p)} 가 빠졌거나 순서가 틀림"
         pos = i
+
+
+def test_app_modules_do_not_reuse_a_global_name():
+    """모듈은 한 파일로 이어 붙는다. function 이름이 겹치면 오류 없이 뒤엣것이 앞엣것을 덮어 다른 화면이 깨진다."""
+    seen, dup = {}, []
+    for p in sorted(glob.glob(os.path.join(ROOT, "hub", "*.js"))):
+        for name in re.findall(r"^(?:async )?(?:function|const|let|var|class) +([A-Za-z_$][\w$]*)", open(p, encoding="utf-8").read(), re.M):
+            if name in seen:
+                dup.append(f"{name}: {seen[name]}, {os.path.basename(p)}")
+            seen[name] = os.path.basename(p)
+    assert len(seen) > 100 and dup == []
 
 
 def test_inject_app_src_replaces_marker_without_backslash_mangling():
@@ -61,7 +73,7 @@ def _mini_data():
         "glossary": [{"term": "PER", "body": "..."}],
         "stocks": [{"name": "삼성전자", "count": 3, "mentions": [], "chat": {"count": 10}}, {"name": "기아", "count": 1, "mentions": []}],
         "sectors": [], "chat": {"news": [1]},
-        "board": {"today": {"build": {}}, "stocks": {"a": {"삼성전자": detail}, "b": {}}, "quotes": {"kr": {}}, "find": [{"d": "x"}],
+        "board": {"today": {"build": {}}, "stocks": {"a": {"삼성전자": detail}, "b": {}}, "quotes": {"kr": {}}, "trend": {"sectors": [], "views": []}, "find": [{"d": "x"}],
                   "findold": [], "quiz": [], "coverage": []},
     }
 

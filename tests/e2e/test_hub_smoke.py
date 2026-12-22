@@ -10,7 +10,7 @@ import pytest
 pytest.importorskip("playwright")   # 플러그인 없으면 모듈 전체 skip
 
 IGNORED_CONSOLE = ("fonts.googleapis", "fonts.gstatic")   # 글꼴 서버가 막힌 환경 허용
-MENUS = ("today", "mine", "find", "agenda", "review")
+MENUS = ("today", "mine", "trend", "find", "agenda", "review")
 
 
 def boot(page, site_url, frag=""):
@@ -65,7 +65,7 @@ def test_boot_shows_latest_report_without_errors(page, site_url):
 def test_boot_loads_only_the_first_screen_data(page, site_url):
     boot(page, site_url)
     assert loaded(page, "today")
-    for chunk in ("core", "glossary", "find", "findold", "quiz", "stocka"):
+    for chunk in ("core", "glossary", "trend", "find", "findold", "quiz", "stocka"):
         assert not loaded(page, chunk), f"첫 화면에서 {chunk} 를 받으면 안 된다"
     size = page.evaluate("performance.getEntriesByType('resource').find(r => r.name.includes('/kb.today.')).decodedBodySize")
     assert 0 < size < 500_000, f"today 가 너무 큼: {size}"
@@ -84,8 +84,8 @@ def test_every_menu_renders(page, site_url, menu):
     assert errors == [], errors
 
 
-@pytest.mark.parametrize("old,view", [("home", "today"), ("strategy", "today"), ("analytics", "today"), ("stocks", "mine"), ("graph", "mine"),
-                                      ("sectors", "find"), ("chat", "find"), ("glossary/PER", "find"), ("verify", "today"), ("%E0%A4%A", "today"),
+@pytest.mark.parametrize("old,view", [("home", "today"), ("strategy", "trend"), ("analytics", "trend"), ("stocks", "mine"), ("graph", "mine"),
+                                      ("sectors", "trend"), ("sectors/로봇·피지컬AI", "trend"), ("chat", "find"), ("glossary/PER", "find"), ("verify", "today"), ("%E0%A4%A", "today"),
                                       ("__proto__", "today"), ("constructor", "today")])
 def test_old_addresses_open_the_matching_screen(page, site_url, old, view):
     """북마크·카톡에 남은 예전 링크. 숨긴 검증 화면과 깨진 주소는 오늘로 간다."""

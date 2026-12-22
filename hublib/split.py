@@ -3,7 +3,7 @@
 
 today            첫 화면에서 받는 유일한 청크
 stocka ~ stockh  종목 상세 (stockbook.shard_of 로 고른다)
-quotes·find·findold·quiz  해당 화면을 열 때
+quotes·trend·find·findold·quiz  해당 화면을 열 때
 core·glossary    화면은 쓰지 않는다. fromus-report 스킬(kb_context.py)과 검증 탭이 읽는 집계 데이터
 """
 
@@ -35,7 +35,7 @@ def split_payload(data):
     board = data["board"]
     shards = {f"stock{letter}": detail for letter, detail in board["stocks"].items()}
     return {"core": build_core(data), "glossary": data.get("glossary") or [], "today": board["today"], **shards,
-            "quotes": board["quotes"], "find": board["find"], "findold": board["findold"], "quiz": board["quiz"]}
+            "quotes": board["quotes"], "trend": board["trend"], "find": board["find"], "findold": board["findold"], "quiz": board["quiz"]}
 
 
 def _ai_view(digest, latest):

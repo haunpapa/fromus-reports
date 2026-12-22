@@ -69,3 +69,33 @@ def test_quotes_carry_the_snapshot_date_and_state(monkeypatch):
     snap = {"date": "2026-12-22", "rows": [{"name": "현대차", "close": 316000.0, "change_1d": 0.64}]}
     q = collect.fetch_quotes(snap, None, NameBook(["현대차"], fallback=False))
     assert q["asof"] == {"date": "2026-12-22", "intraday": False} and q["kr"] == {"현대차": [316000, 0.64]}
+
+
+def test_stock_records_survive_chart_failure(monkeypatch):
+    from hublib import charts, collect
+    from hublib.stocknames import NameBook
+
+    def broken(*_a):
+        raise OSError("원본 응답 없음")
+    monkeypatch.setattr(charts, "fetch_charts", broken)
+    board = {"today": {"stocks": [{"n": "현대차"}]}, "quotes": {"asof": {"date": "", "intraday": None}}, "stocks": {"a": {"현대차": {"rows": [1]}}}}
+    assert collect.add_charts(board, {"rows": []}, None, NameBook(["현대차"], fallback=False), "2026-04-01", None) == board
+
+
+def test_charts_are_skipped_without_network(monkeypatch):
+    from hublib.charts import fetch_charts
+    monkeypatch.setenv("QUOTES_SKIP", "1")
+    assert fetch_charts(["현대차"], {"rows": [{"name": "현대차", "code": "005380"}]}, {"date": "", "intraday": None}, None, None, "2026-04-01", None) == {}
+
+
+def test_trend_failure_leaves_the_other_screens(monkeypatch, capsys):
+    """흐름 자료 하나 때문에 오늘 화면까지 배포가 끊기면 안 된다. 빈 자료는 끊김 검사가 알린다."""
+    from hublib import trend
+    from hublib.collect import make_trend
+
+    def broken(*a):
+        raise ValueError("형식이 바뀜")
+    monkeypatch.setattr(trend, "build_trend", broken)
+    got = make_trend([], {}, None, None)
+    assert got == {"window": 0, "months": [], "asof": "", "sectors": [], "indices": [], "principles": [], "views": []}
+    assert "형식이 바뀜" in capsys.readouterr().err

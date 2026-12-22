@@ -15,6 +15,7 @@ const weekdayOf = d => WEEKDAYS[new Date(d + 'T00:00:00Z').getUTCDay()];
 const fmtDate = d => /^\d{4}-\d{2}-\d{2}/.test(d || '') ? `${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일` : '';      // 날짜 꼴이 아니면 빈칸 — 그대로 화면에 넣지 않는다
 /* 올해가 아니면 연도를 붙인다 */
 const fmtDay = d => !fmtDate(d) || d.slice(0, 4) === todayKst().slice(0, 4) ? fmtDate(d) : `${d.slice(0, 4)}년 ${fmtDate(d)}`;
+const monthName = m => m.slice(0, 4) === todayKst().slice(0, 4) ? `${+m.slice(5, 7)}월` : `${m.slice(0, 4)}년 ${+m.slice(5, 7)}월`;
 const shortDate = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
 function ddayLabel(d){
   const n = daysUntil(d);
@@ -32,6 +33,9 @@ function fmtEok(v){
   const body = [jo ? jo + '조' : '', eok || !jo ? eok.toLocaleString('ko-KR') + '억' : ''].filter(Boolean).join('\u00a0');      // 숫자 가운데서 줄이 바뀌지 않게
   return (v > 0 ? '+' : v < 0 ? MINUS : '') + body + '원';
 }
+
+/* '더 보기'로 늘어난 첫 항목에 초점을 준다 — 누른 단추가 사라지면 키보드 위치가 맨 위로 돌아간다 */
+function focusNth(selector, n){ const el = $$(selector)[n]; if(!el) return; if(el.tabIndex < 0) el.tabIndex = -1; el.focus({preventScroll: true}); }
 
 /* 이름이 'constructor' 같은 말이어도 안전하게 꺼낸다 */
 const own = (obj, key) => obj && Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : undefined;

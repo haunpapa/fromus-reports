@@ -1,12 +1,13 @@
 # fromus-reports
 
 프롬어스 투자 커뮤니티의 데일리/위클리 리포트와 카카오톡 대화를 모아, 회원이 저녁에 휴대폰으로 여는
-지식허브(`hub.html`)로 제공하는 정적 사이트. 화면은 다섯 개다.
+지식허브(`hub.html`)로 제공하는 정적 사이트. 메뉴는 여섯 개다.
 
 | 메뉴 | 하는 일 |
 |---|---|
 | 오늘 | 최신 데일리의 핵심 한 줄, 할 일·하지 말 것·지켜볼 것, 다음 일정, 투자자별 수급, 내 종목 소식 |
-| 내 종목 | 담은 종목의 시세와 최근 한 줄. 종목마다 리포트·채팅방·뉴스 기록을 날짜순으로 |
+| 내 종목 | 담은 종목의 시세와 최근 한 줄. 종목마다 주가 그래프(그날 기록 수와 함께), 함께 나온 종목, 리포트·채팅방·뉴스 기록을 날짜순으로 |
+| 흐름 | 지수, 섹터마다 최근 20편 가운데 다룬 편수와 달마다의 비율, 대표님이 되풀이해 말한 원칙과 날짜별 관점 |
 | 찾기 | 리포트·대표님 말·용어를 한 번에, 최신순으로 |
 | 일정 | 다가오는 것만. 지난 일정은 보는 날짜 기준으로 빠진다 |
 | 복습 | 데일리 퀴즈. 틀린 문제만 다시 풀기 |
@@ -41,12 +42,14 @@ reports/daily·weekly/*.html (수동 작성·커밋)
 | `hublib/extract.py` | 리포트 원문에서 수급표·퀴즈·상단 시세 줄·제목 줄 추출 (`parse.py` 가 부른다) |
 | `hublib/krx.py` | 거래소 시세 파일 읽기 — 값이 든 가장 최근 날짜를 찾고, 마감 뒤 값인지 가린다 |
 | `hublib/collect.py` | `collect` 단계 — 파싱·집계·시세·채팅 병합·검증·화면 데이터를 순서대로 엮는다 |
-| `hublib/board.py` | **화면 다섯 개가 읽는 데이터** 조립. 아래 `agenda`·`stockbook`·`finder`·`quotes` 의 결과를 모은다 |
+| `hublib/board.py` | **화면이 읽는 데이터** 조립(흐름은 `trend.py`). 아래 `agenda`·`stockbook`·`finder`·`quotes` 의 결과를 모은다 |
 | `hublib/agenda.py` | 일정 문장에서 날짜를 읽어 날짜별·월별로 정리 |
 | `hublib/stocknames.py`·`krx_names.json` | 종목 칸의 글자를 확정된 종목명으로. 거래소 목록을 못 받은 날은 json 목록을 쓴다 |
 | `hublib/stockbook.py` | 종목별 기록(카드·본문·채팅)과 목록 색인 |
 | `hublib/finder.py` | 찾기 색인 — 리포트·대표님·용어 |
 | `hublib/quotes.py` | 국내(거래소·ETF)·해외 종가와 기준일 |
+| `hublib/charts.py` | 종목 그래프의 일별 종가 — 네이버 일봉과 거래소 날짜별 파일을 맞춰 공식 종가를 고른다 |
+| `hublib/trend.py` | 흐름 화면 — 섹터 편수·지수·원칙의 근거 발언·날짜별 관점 |
 | `hublib/textkit.py` | 글 자르기·사람 이름 표기 |
 | `hublib/health.py` | 데이터 끊김 검사 |
 | `hublib/aggregate.py` | 종목·섹터·이벤트·용어 집계 (`core` 조각 — 리포트 제작 스킬과 검증이 읽는다) |
@@ -84,7 +87,7 @@ AI 요약까지 넣으려면 CI 와 같은 순서로 `collect` → `python ai_di
 | `AI_DIGEST_EFFORT` | AI 요약 `output_config.effort` (Sonnet 5.6 은 thinking 을 끌 수 없어 effort 로 조절한다 — thinking 토큰이 `max_tokens` 에 포함된다) | `medium` |
 | `SITE_BASE_URL` | `feed.json` 절대 URL 기준 (CI Variable). 없으면 상대 URL | — |
 | `VERIFY_SKIP` | `1` 이면 검증 레이어 가격 수집을 건너뛴다 (테스트 네트워크 격리) | — |
-| `QUOTES_SKIP` | `1` 이면 종목 시세를 받지 않는다. 화면은 리포트에 적힌 등락으로 대신한다 | — |
+| `QUOTES_SKIP` | `1` 이면 종목 시세와 그래프 자료를 받지 않는다. 화면은 리포트에 적힌 등락으로 대신하고 그래프는 빠진다 | — |
 | `MARKET_MOMENTUM_AUTO_INSTALL` | FinanceDataReader 누락 시 런타임 pip 설치 여부. CI 는 `0`(누락 시 모멘텀 생략) | `1` |
 | `MARKET_MOMENTUM_MAX_STOCKS` | 모멘텀 계산 종목 상한 | `140` |
 | `MARKET_MOMENTUM_HISTORY_STOCKS` | 히스토리 정밀 보강 종목 수. 화면이 쓰지 않아 CI 도 기본값을 쓴다 | `0` |
@@ -105,10 +108,12 @@ python -m playwright install chromium
 E2E_SITE_DIR=. python -m pytest tests/e2e -q -n 4
 ```
 
-- `tests/e2e/test_hub_smoke.py` — 부트·메뉴 다섯 개·예전 주소·조각 지연 로딩·불러오기 실패와 재시도·SW·새 데이터 알림·
+- `tests/e2e/test_hub_smoke.py` — 부트·메뉴 여섯 개·예전 주소·조각 지연 로딩·불러오기 실패와 재시도·SW·새 데이터 알림·
   배포로 옛 파일이 사라졌을 때 새 화면으로 옮겨 가기.
 - `tests/e2e/test_hub_features.py` — 할 일 체크, 종목 담기(예전 허브에서 담은 것 포함), 종목 기록, 찾기, 일정 경과, 틀린 문제, 원문 열기와 뒤로·앞으로 가기,
   늦게 온 데이터가 읽던 화면을 건드리지 않는지.
+- `tests/e2e/test_hub_trend.py` — 그래프에서 날짜를 골라 그날 기록으로 가기, 그래프 끝과 시세가 같은지, 섹터·원칙·관점, 자료를 못 받았을 때.
+
   내용은 매일 바뀌므로 문구가 아니라 **실린 데이터와 화면이 맞는지**를 본다. 그날 데이터가 없는 항목은 skip 한다.
 - CI 는 유닛 → kb 크기 예산(`KB_BUDGET_CHECK=1`, 경고만·`today` 2배 초과 시 실패) → E2E 순으로 돈다.
 
@@ -119,16 +124,16 @@ E2E_SITE_DIR=. python -m pytest tests/e2e -q -n 4
 - job 타임아웃 20분 (2026-09 기준 실행 시간은 배포 포함 약 1분 30초~2분 40초).
 - 의존성은 `requirements*.txt` 로 단일화하고 setup-python pip 캐시를 쓴다. CI 에서 런타임 pip 설치는 금지다.
   Playwright 브라우저는 `playwright` 버전(핀: `requirements-dev.txt`)을 키로 캐시한다.
-- 롤링 캐시 3종(가격·kb 요약·AI)은 restore/save 를 분리해 **테스트가 깨진 날에도 당일 수집분을 저장**한다.
+- 롤링 캐시 4종(가격·거래소 종가·kb 요약·AI)은 restore/save 를 분리해 **테스트가 깨진 날에도 당일 수집분을 저장**한다.
 
 ### 데이터 끊김 검사
 
 2026-07~12 에 리포트 형식이 바뀌면서 수급·일정이 다섯 달 넘게 비어 있었는데도 빌드는 매일 성공이었다. 그래서 `--phase check` 가
-최신 데일리에서 수급·할 일·퀴즈·제목·일정을 읽었는지, 다가오는 일정·종목 카드·찾기 색인이 최신인지 본다.
+최신 데일리에서 수급·할 일·퀴즈·제목·일정을 읽었는지, 다가오는 일정·종목 카드·찾기 색인이 최신인지, 흐름 화면의 섹터와 관점이 따라오는지 본다.
 
 - 하루 빠지면 **경고**(원문에 없었을 수 있다), 사흘 이어지거나 읽지 못한 리포트가 있으면 **실패**.
 - 실패여도 배포는 그대로 하고, 배포 뒤 `freshness` job 이 워크플로를 실패로 끝내 메일이 가게 한다. 내용은 Job Summary 에 있다.
-- 시세·AI 요약·채팅 자료가 오래된 것은 경고만 한다. 다만 국내 종목 대부분의 등락률이 비었거나 0% 이면 원본 형식이 바뀐 것으로 보고 **실패**.
+- 시세·그래프 자료·AI 요약·채팅 자료·대표님 관점이 오래된 것은 경고만 한다. 다만 국내 종목 대부분의 등락률이 비었거나 0% 이면 원본 형식이 바뀐 것으로 보고 **실패**.
 
 ### 국내 시세의 기준일
 
@@ -139,6 +144,19 @@ E2E_SITE_DIR=. python -m pytest tests/e2e -q -n 4
 - ETF 는 빌드한 순간의 값이라 기준일(`etf_asof`)이 따로 있다.
 - 해외 시세(야후 일봉)도 장이 열려 있으면 현재가가 들어온다. 시장마다 마감 시각이 지났는지 보고 종목별로 장중·종가를 적는다(`quotes.SESSIONS`). 선물은 지난 일봉과 오늘 값의 월물이 달라, 등락률을 같은 월물의 전일 종가로 구한다.
 
+### 그래프의 종가
+
+- 네이버 일봉은 빠진 날이 없고 액면분할이 반영돼 있지만 야간 거래 가격이 섞여 공식 종가와 자주 다르다. 거래소 날짜별 파일은 공식 종가지만
+  빠지거나 비었거나 장중에 만들어진 날이 있다. 일봉을 뼈대로 두고 파일로 바로잡되, 분할·권리락 전 구간은 일봉을 그대로 쓴다(`charts._settle`).
+- 야후의 공식 종가와 견주면 0.2% 넘게 다른 날이 네이버 그대로는 27%, 맞춘 뒤에는 1% 안팎이다(감자·병합을 야후가 반영하지 않은 종목은 뺀 수치, 2026-12-23 에 120종목). 남은 것은 대부분 두 원본이 함께 틀린 09-07 이다. 마지막 날은 시세표와 같은 값이다.
+- 국내·해외 모두 **장이 끝난 날만** 싣는다. 선물(원유·금·구리)은 월물이 바뀌는 날 값이 끊겨 그리지 않고, ETF 도 그리지 않는다.
+- 지난 거래소 파일은 `build/krx_closes.json.gz` 에 저장해 다시 받지 않는다(최근 3일만 새로 받는다).
+
+### 섹터 나누기
+
+카드 **제목**으로 나눈다. `config.SECTOR_THEME` 은 본문의 간접 언급 집계에도 쓰이고, 흔한 말('부품'·'엔비디아')은 제목에만 쓰는 `TITLE_THEME` 에 둔다.
+'자동차 · 로봇' 처럼 여럿을 적은 제목은 두 섹터 모두에 센다(`stockbook.sector_themes`). 새 섹터 제목이 흐름 화면에 안 보이면 `TITLE_THEME` 에 낱말을 더한다. 수급·시황 카드는 섹터로 세지 않는다.
+
 ## knowledge_base.json 스키마 (v3)
 
 `build.schema` 필드로 버전을 표기한다. **키 추가는 하위호환(마이너)**,
@@ -147,8 +165,9 @@ E2E_SITE_DIR=. python -m pytest tests/e2e -q -n 4
 | 조각 | 내용 | 받는 때 |
 |---|---|---|
 | `today` | 오늘 화면, 일정, 종목 색인, 리포트 목록 | 첫 화면 |
-| `stocka`~`stockh` | 종목별 기록. 이름의 코드포인트 합 ÷ 8 의 나머지로 고른다(`stockbook.shard_of` = `hub/05_data.js` `shardOf`) | 종목을 열 때 |
+| `stocka`~`stockh` | 종목별 기록(`rows`·`news`·`sectors`·`peers`)과 그래프 자료 `px`(`d` 날짜·`v` 종가·해외만 `c` 통화 기호). 이름의 코드포인트 합 ÷ 8 의 나머지로 고른다(`stockbook.shard_of` = `hub/05_data.js` `shardOf`) | 종목을 열 때 |
 | `quotes` | 시세표 — `kr`(거래소, `asof`)·`etf`(`etf_asof`)·`us`(종목마다 날짜와 장중 여부). `intraday` 는 참=장중, 거짓=종가, null=확인 못 함 | 내 종목을 볼 때 |
+| `trend` | 흐름 화면 — `months`·`sectors`·`indices`·`principles`·`views` | 흐름을 열 때 |
 | `find`·`findold` | 찾기 색인(최근 90일·그 이전) | 찾기를 열 때 |
 | `quiz` | 퀴즈 | 복습을 열 때 |
 | `core`·`glossary` | 아래 집계 데이터 | 화면은 쓰지 않는다. **리포트 제작 스킬(`fromus-report` 의 `kb_context.py`)이 배포본에서 읽으므로 이름과 필드를 유지한다** |
@@ -159,7 +178,7 @@ E2E_SITE_DIR=. python -m pytest tests/e2e -q -n 4
 |---|---|
 | `build` | 빌드 메타: `schema`, `generated`(KST), `reports/daily/weekly` 수, `from/to`, `index_source`("yfinance"\|"report"), `market_momentum`, `aliases`(소문자 별칭→정규 종목명, C3), `parse_errors`(읽지 못한 리포트), (실패 시)`chat_merge_error`·`verify_error`·`whats_new_error`·`schema_warnings` |
 | `reports` | 파싱된 리포트 레코드 배열 (type/date/id/sections·insights 등) |
-| `board` | 화면 데이터 — `today`·`stocks`·`quotes`·`find`·`findold`·`quiz`·`coverage`(끊김 검사 입력). 필드는 `hublib/board.py`·`stockbook.py`·`finder.py` 의 설명글 참고 |
+| `board` | 화면 데이터 — `today`·`stocks`·`quotes`·`trend`·`find`·`findold`·`quiz`·`coverage`(끊김 검사 입력). 필드는 `hublib/board.py`·`stockbook.py`·`charts.py`·`trend.py`·`finder.py` 의 설명글 참고 |
 | `stocks` | 종목별 집계 (name/count/mentions/sectors/themes/targets/market_momentum) |
 | `sectors` | 섹터테마별 집계 (theme/names/stocks/mentions/market_momentum) |
 | `supply_days` | 날짜별 스마트머니(수급) TOP |
@@ -207,13 +226,14 @@ E2E_SITE_DIR=. python -m pytest tests/e2e -q -n 4
 - **검증 화면은 숨겨져 있다** — `hub/23_verify.js` 의 `VERIFY_TAB_HIDDEN = true`(리포트 코호트 h20 판정이 너무 얇다).
   `verify` 데이터는 계속 빌드되고, `false` 로 바꾸면 `#verify` 주소로 열린다.
 - 채팅 **목표가**는 화면은 물론 배포되는 `core` 조각과 `feed.json` 에도 싣지 않는다(2026-08-23 결정). 리포트 원문에 적힌 목표가는 그대로 둔다.
-- 색은 뜻이 정해져 있다. 형광펜(노랑)은 담은 종목·한 일·지금 메뉴·찾은 낱말, 빨강·파랑은 오르고 내린 것에만 쓴다.
+- 색은 뜻이 정해져 있다. 형광펜(노랑)은 담은 종목·한 일·지금 메뉴·찾은 낱말, 빨강·파랑은 오르고 내린 것에만 쓴다. 그래프의 선은 먹색, 편수·횟수 막대는 초록이다.
+- `hub/*.js` 는 한 파일로 이어 붙으므로 모듈끼리 이름이 겹치면 오류 없이 뒤엣것이 이긴다. `tests/test_split.py` 가 겹친 이름을 잡는다.
 - 로컬에서 verify 를 건너뛰려면 `VERIFY_SKIP=1` — `tests/test_phases.py` 가 이 값으로
   네트워크를 격리한다.
 - 셸에는 **서드파티 JS 가 없다**.
 - 서비스워커(`sw.js`, 캐시 `fu-hub-v6`): 셸은 stale-while-revalidate, 해시 파일(`kb.*.json`·`hub.app.*.js`)은 cache-first,
   `/reports/` 는 별도 캐시 `fu-reports-v1` 에 FIFO 30건 상한. 캐시 구조를 바꾸면 버전을 올려 activate 에서 구캐시를 정리한다.
-- 주소: `#today` `#mine` `#stock/<이름>` `#find/<낱말>` `#agenda` `#review`. 별칭(`#stock/하닉`)과 예전 주소(`#stocks/<이름>`·`#home`·`#glossary/…` 등)는
+- 주소: `#today` `#mine` `#stock/<이름>` `#trend` `#trend/<섹터>` `#trend/대표님` `#find/<낱말>` `#agenda` `#review`. 별칭(`#stock/하닉`)과 예전 주소(`#stocks/<이름>`·`#home`·`#glossary/…` 등)는
   `hub/10_router.js` 의 `LEGACY` 가 새 화면으로 옮긴다.
 
 ## 변경 이력
@@ -229,3 +249,4 @@ E2E_SITE_DIR=. python -m pytest tests/e2e -q -n 4
 | `28e8653`…`6a1db0e` (main 직접) | 2026-09-02 | 성능 병목 13건 — `knowledge_base.json` 배포 제외, 검색 `hay` 제거(search 청크 −39%), 가격 수집 병렬화, CI 캐시·pip 정비, AI 실패 센티널, kb.core preload, 웹폰트 비블로킹 (CI build job 4m14s → 2m27s) |
 | [#6](https://github.com/haunpapa/fromus-reports/pull/6) | 2026-09-02 | 성능 후속 8건 — Chart.js 제거(인라인 SVG), 앱 JS 해시 분리, SW 리포트 캐시 상한, E2E `-n 4`, 모멘텀 future 타임아웃·병렬화, 생성기 단일 패스, 뉴스 Batches API, AI 단계별 예외 격리 |
 | 허브 리뉴얼 | 2026-12 | 메뉴 9개 → 5개(오늘·내 종목·찾기·일정·복습). 끊겨 있던 수급·일정·종목 기록 복구, 종목명 확정(거래소 목록), 시세·기준일 표시, 데이터 끊김 검사, 스키마 v3. 관계망·분석·섹터 순위·채팅 목록 화면은 없앴다 |
+| 흐름 메뉴·주가 그래프 | 2026-12-23 | 리뉴얼에서 빠졌던 섹터 추이·지수·대표님 원칙과 관점을 흐름 메뉴로, 주가 그래프와 함께 나온 종목을 종목 화면으로. 제목만으로 못 나누던 섹터 카드 정리 |

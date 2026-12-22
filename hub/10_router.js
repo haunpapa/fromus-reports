@@ -3,6 +3,7 @@ const VIEWS = {
   today:  {nav: 'today',  title: '오늘',    render: () => renderToday()},
   mine:   {nav: 'mine',   title: '내 종목', render: () => renderMine()},
   stock:  {nav: 'mine',   title: '종목',    render: arg => renderStock(arg)},
+  trend:  {nav: 'trend',  title: '흐름',    render: arg => renderTrend(arg)},
   find:   {nav: 'find',   title: '찾기',    render: arg => renderFind(arg)},
   agenda: {nav: 'agenda', title: '일정',    render: () => renderAgenda()},
   review: {nav: 'review', title: '복습',    render: () => renderReview()},
@@ -10,8 +11,8 @@ const VIEWS = {
 };
 /* 예전 허브 주소(북마크·feed.json·카톡에 남은 링크) → 새 화면 */
 const LEGACY = {
-  home: () => 'today', stocks: a => a ? 'stock/' + a : 'mine', sectors: a => a ? 'find/' + a : 'find', glossary: a => a ? 'find/' + a : 'find',
-  chat: () => 'find', strategy: () => 'today', analytics: () => 'today', graph: () => 'mine',
+  home: () => 'today', stocks: a => a ? 'stock/' + a : 'mine', sectors: a => a ? 'trend/' + a : 'trend', glossary: a => a ? 'find/' + a : 'find',
+  chat: () => 'find', strategy: () => 'trend/대표님', analytics: () => 'trend', graph: () => 'mine',
 };
 function parseHash(){
   let h = location.hash.slice(1);
@@ -39,7 +40,7 @@ function route(){
   const v = VIEWS[to.view], turn = ++routeSeq;
   $$('.view').forEach(el => el.classList.toggle('active', el.id === 'view-' + to.view));
   $$('#nav a').forEach(a => { if(a.dataset.nav === v.nav) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-  document.title = `${to.view === 'stock' ? to.arg : v.title} — 프롬어스 지식허브`;
+  document.title = `${to.arg && (to.view === 'stock' || to.view === 'trend') ? to.arg : v.title} — 프롬어스 지식허브`;
   const y = movedForward ? 0 : (SCROLL.get(currentHash) || 0);
   movedForward = false;
   let drawn;

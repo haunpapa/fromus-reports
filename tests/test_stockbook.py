@@ -140,3 +140,17 @@ def test_shard_letters_are_stable():
 def test_sharer_names_are_cleaned():
     from hublib.textkit import person
     assert [person(x) for x in ("ㄱ 이혜나", "밝쌤👩🏻‍🏫", "황유정@ggulmoney_ssam", "임희성")] == ["이혜나 대표님", "밝쌤", "황유정", "임희성"]
+
+
+def test_peers_come_from_the_same_sector_card():
+    days = ("2026-12-18", "2026-12-21")
+    b = _build([_report(d, sectors=[_card("현대차", "삼성전자"), _card("현대차", "NAVER", name="코스피 외국인 순매수 TOP"), _card("현대차", "카카오", name="약세 종목")]) for d in days])
+    assert b["detail"]["현대차"]["peers"] == [["삼성전자", 2]], "수급·시황 카드에 같이 실린 것은 함께 움직인 종목이 아니다"
+
+
+def test_peers_need_two_cards_within_the_window():
+    once = _build([_report("2026-12-21", sectors=[_card("현대차", "삼성전자")])])
+    assert once["detail"]["현대차"]["peers"] == []
+    old = _build([_report("2026-05-04", sectors=[_card("현대차", "삼성전자")]), _report("2026-05-06", sectors=[_card("현대차", "삼성전자")]),
+                  _report("2026-12-21", sectors=[_card("현대차")])])
+    assert old["detail"]["현대차"]["peers"] == [], "반년 전에 함께 나온 것까지 지금 이야기처럼 보여 주지 않는다"

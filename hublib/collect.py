@@ -137,9 +137,44 @@ def fetch_quotes(snap, chat, book):
     return quotes.build_quotes(listing, quotes.fetch_etfs(now), quotes.fetch_foreign(quotes.foreign_tickers(chat), now), book)
 
 
+def add_charts(board, snap, chat, book, since, now):
+    """종목 기록에 주가 그래프 자료를 붙인다. 실패하면 그래프 없이 — 글 기록은 그대로 보여 준다."""
+    from hublib.board import with_charts
+    from hublib.charts import fetch_charts
+    names = [s["n"] for s in board["today"]["stocks"]]
+    try:
+        charts = fetch_charts(names, snap, board["quotes"], chat, book, since, now)
+    except Exception as e:
+        print(f"[WARN] 주가 그래프 자료를 만들지 못했습니다 — {e!r}", file=sys.stderr)
+        traceback.print_exc()
+        charts = {}
+    print(f"주가 그래프 — 종목 {len(charts)}/{len(names)}")
+    return with_charts(board, charts)
+
+
+def make_trend(reports, agg, book, now):
+    """흐름 화면 자료. 실패하면 빈 자료로 두어 나머지 화면은 배포하고, 끊김 검사(sectors)가 실패로 알리게 한다."""
+    from hublib import trend
+    try:
+        return trend.build_trend(reports, agg, book, now)
+    except Exception as e:
+        print(f"[WARN] 흐름 화면 자료를 만들지 못했습니다 — {e!r}", file=sys.stderr)
+        traceback.print_exc()
+        return {"window": 0, "months": [], "asof": "", "sectors": [], "indices": [], "principles": [], "views": []}
+
+
+def build_screens(reports, chat, quotes, book, meta, agg, snap):
+    """화면별 데이터 — 오늘·종목·찾기·일정·복습(board) + 흐름(trend) + 주가 그래프."""
+    from hublib.board import build_board
+    from hublib.config import _now_kst
+    now = _now_kst()
+    board = {**build_board(reports, chat, quotes, book, meta), "trend": make_trend(reports, agg, book, now)}
+    first = min((r["sort_date"] for r in reports if r["type"] == "daily"), default="")
+    return add_charts(board, snap, chat, book, first, now)
+
+
 def collect(src=".", files=None, json_out="knowledge_base.json"):
     from hublib.aggregate import aggregate
-    from hublib.board import build_board
     from hublib.krx import snapshot
     from hublib.momentum import enrich_market_momentum, fetch_index_series
     from hublib.parse import discover
@@ -162,7 +197,7 @@ def collect(src=".", files=None, json_out="knowledge_base.json"):
     data = merge_chat({"build": meta, "reports": reports, "ai_digest": None, **agg}, chat)
     data = add_whats_new(add_verify(data))
     quotes = fetch_quotes(snap, chat, book)
-    data = check_schema({**data, "board": build_board(reports, chat, quotes, book, meta)})
+    data = check_schema({**data, "board": build_screens(reports, chat, quotes, book, meta, agg, snap)})
     with open(json_out, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     board = data["board"]

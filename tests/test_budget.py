@@ -8,7 +8,7 @@ import re
 import pytest
 
 # 2026-12 실측(today 0.10 · 종목 조각 최대 1.13 · find 1.05 · findold 1.86 · quiz 0.35 · quotes 0.14 · core 1.47 · glossary 1.05)의 약 두 배
-BUDGET_MB = {"today": 0.25, "quotes": 0.3, "quiz": 0.8, "find": 2.0, "findold": 4.0, "core": 3.0, "glossary": 2.0,
+BUDGET_MB = {"today": 0.25, "quotes": 0.3, "trend": 0.8, "quiz": 0.8, "find": 2.0, "findold": 4.0, "core": 3.0, "glossary": 2.0,
              **{f"stock{letter}": 2.5 for letter in "abcdefgh"}}
 
 

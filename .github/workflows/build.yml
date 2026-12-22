@@ -76,6 +76,14 @@ jobs:
           key: price-cache-v1-${{ github.run_id }}
           restore-keys: price-cache-v1-
 
+      # 거래소 날짜별 종가 파일(하루 0.3MB) — 지난 날짜는 바뀌지 않으므로 다시 받지 않는다. v1 은 hublib/charts.py CACHE_VERSION 과 함께 올린다.
+      - name: Restore exchange closes (주가 그래프)
+        uses: actions/cache/restore@v4
+        with:
+          path: build/krx_closes.json.gz
+          key: krx-closes-v1-${{ github.run_id }}
+          restore-keys: krx-closes-v1-
+
       # what's new 는 '전일 빌드의 요약'과 비교한다 — 가격 캐시와 같은 이유로 run_id 키 + 최근 복원.
       - name: Restore kb summary (what's new 전일 기준)
         uses: actions/cache/restore@v4
@@ -169,6 +177,13 @@ jobs:
         with:
           path: build/price_cache.json
           key: price-cache-v1-${{ github.run_id }}
+
+      - name: Save exchange closes
+        if: always() && hashFiles('build/krx_closes.json.gz') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: build/krx_closes.json.gz
+          key: krx-closes-v1-${{ github.run_id }}
 
       - name: Save kb summary
         if: always() && hashFiles('build/kb_summary.json') != ''

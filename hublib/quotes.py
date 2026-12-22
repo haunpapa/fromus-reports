@@ -112,9 +112,19 @@ def fetch_etfs(now):
     return {"asof": as_of(day, day != now.date().isoformat() or now.time() >= krx.SETTLED_AT), "rows": [r for r in rows if r["name"]]}
 
 
+def _hub_names(book):
+    return {book.quote_key(n): n for n in book.known}
+
+
+def listed_codes(rows, book):
+    """거래소 종목 → {허브 종목명: 종목코드}."""
+    hub_name = _hub_names(book)
+    return {hub_name.get(r["name"], r["name"]): r["code"] for r in rows}
+
+
 def build_quotes(listing, etfs, foreign, book):
     """listing·etfs: {asof, rows} → {asof, listed: 거래소 종목 수, kr:{이름:[종가,등락률]}, etf_asof, etf:{…}, us:{이름:[종가,등락률,날짜,통화,장중인가]}}."""
-    hub_name = {book.quote_key(n): n for n in book.known}
+    hub_name = _hub_names(book)
     kr = {n: v for n, v in ((hub_name.get(r["name"], r["name"]), _row(r)) for r in listing["rows"]) if v}
     etf = {r["name"]: v for r in etfs["rows"] if (v := _row(r))}
     return {"asof": listing["asof"] if kr else EMPTY["asof"], "listed": len(kr), "kr": kr,
