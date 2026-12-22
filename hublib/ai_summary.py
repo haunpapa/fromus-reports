@@ -10,7 +10,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 
 from hublib.ai_prompts import DAILY_PROMPT, NEWS_PROMPT, STOCK_PROMPT, WEEKLY_PROMPT
-from hublib.config import _fmt_kst
+from hublib.config import _fmt_kst, talk_count, talk_mentions
 
 WINDOW_DAYS = 7
 STOCK_JOBS_PER_RUN = 30
@@ -93,7 +93,7 @@ def weekly_ctx(kb):
     to, cutoff = _cutoff(kb)
     stance = [s for s in kb.get("stance", []) if (s.get("date") or "") >= cutoff and "W" not in (s.get("date") or "")]
     sec_top = sorted(((s["theme"], len(_recent(s, cutoff))) for s in kb.get("sectors", [])), key=lambda x: -x[1])[:8]
-    stk_top = sorted(((s["name"], len(_recent(s, cutoff))) for s in kb.get("stocks", [])), key=lambda x: -x[1])[:15]
+    stk_top = sorted(((s["name"], len(_recent({"mentions": talk_mentions(s)}, cutoff))) for s in kb.get("stocks", [])), key=lambda x: -x[1])[:15]
     return {"기간": f"{cutoff} ~ {to}",
             "데일리_스탠스": [{"date": s["date"], "headline": s.get("headline", ""), "quote": (s.get("quote") or "")[:300],
                             "points": (s.get("points") or [])[:4]} for s in stance][-7:],
@@ -109,10 +109,10 @@ def _day(m):
 
 
 def stock_jobs(kb, cache, limit=STOCK_JOBS_PER_RUN):
-    """언급 많은 순으로, (종목, 최근 언급일) 키가 캐시에 없는 종목만 limit 개."""
+    """언급 많은 순으로, (종목, 최근 언급일) 키가 캐시에 없는 종목만 limit 개. 등락률만 있는 티커 멘션은 이유의 근거가 못 되므로 뺀다."""
     jobs = []
-    for s in sorted(kb.get("stocks") or [], key=lambda x: (-(x.get("count") or 0), x.get("name") or "")):
-        ms = s.get("mentions") or []
+    for s in sorted(kb.get("stocks") or [], key=lambda x: (-talk_count(x), x.get("name") or "")):
+        ms = talk_mentions(s)
         if not ms:
             continue
         last = max(_day(m) for m in ms)
@@ -207,7 +207,7 @@ def _run_stock_reasons(kb, cache, call):
     with ThreadPoolExecutor(max_workers=AI_WORKERS) as ex:
         reasons = {name: r for name, r in ex.map(one, stock_jobs(kb, cache)) if r}
     for s in kb.get("stocks") or []:          # 이번에 새로 만들지 않았어도 캐시에 있는 최신 것은 싣는다
-        ms = s.get("mentions") or []
+        ms = talk_mentions(s)                 # stock_jobs 와 같은 기준이어야 캐시 키가 맞는다
         if ms and s["name"] not in reasons:
             hit = cache.get(f"stock:{s['name']}:{max(_day(m) for m in ms)}")
             if _usable(hit):

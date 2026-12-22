@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """프롬어스 허브 빌더 — 리포트 집계·검색 인덱스."""
 import datetime, json
-from hublib.config import PRINCIPLE_BUCKETS, STOCK_STOPWORDS, THEME_KEYS, is_supply_card, supply_tag
+from hublib.config import (PRINCIPLE_APPLIED_SRC, PRINCIPLE_BUCKETS, PRINCIPLE_EMPHASIS_SRC, PRINCIPLE_SELF_REF,
+                            STOCK_STOPWORDS, THEME_KEYS, is_supply_card, is_ticker_stock, strip_self_ref, supply_tag)
 from hublib.parse import expand_stock_names, normalize_stock, parse_num, parse_target_prices, sector_theme, split_stock_token
 
 
@@ -92,7 +93,7 @@ def aggregate(reports, window_days=31, resolve=_split_names):
                     T = stocks.setdefault(nm, {"name": nm, "mentions": [], "sectors": set(),
                                                "themes": set(), "supply_tags": set(),
                                                "targets": [], "count": 0,
-                                               "theme_count": 0, "supply_count": 0})
+                                               "theme_count": 0, "supply_count": 0, "ticker_count": 0})
                     T["count"] += 1
                     tp = parse_target_prices(raw)
                     for t in tp:
@@ -115,6 +116,24 @@ def aggregate(reports, window_days=31, resolve=_split_names):
                         T["mentions"].append({"date": label, "sort_date": r["sort_date"], "rtype": r["type"], "id": r["id"],
                                               "source": "테마", "label": sec["name"], "theme": theme,
                                               "annotation": ann, "note": sec["note"][:200]})
+
+        # ── 오버뷰 티커 종목: 같은 리포트의 섹터 칩에 없던 종목만 1회 (등락률을 annotation으로) ──
+        for tk in r.get("overview_tickers") or []:
+            if not is_ticker_stock(tk.get("name")):
+                continue
+            for nm, _ in resolve(" ".join(filter(None, (tk["name"], tk.get("change"))))):
+                T = stocks.setdefault(nm, {"name": nm, "mentions": [], "sectors": set(),
+                                           "themes": set(), "supply_tags": set(),
+                                           "targets": [], "count": 0,
+                                           "theme_count": 0, "supply_count": 0, "ticker_count": 0})
+                if any(m["id"] == r["id"] for m in T["mentions"]):
+                    continue   # 섹터 칩에서 이미 집계된 리포트 — 이중 집계 방지
+                T["count"] += 1
+                T["ticker_count"] += 1
+                T["mentions"].append({"date": label, "sort_date": r["sort_date"], "rtype": r["type"], "id": r["id"],
+                                      "source": "티커", "label": "오버뷰 티커",
+                                      "annotation": tk.get("change") or "",
+                                      "note": " ".join(filter(None, (tk.get("label"), tk.get("value"), tk.get("change"))))[:120]})
 
         # ── 대표님 발언 언급: 발언 텍스트에 테마 키워드가 있으면 테마당 리포트당 1회 집계 ──
         if rep_text.strip():
@@ -175,6 +194,10 @@ def aggregate(reports, window_days=31, resolve=_split_names):
             pool += [(k["title"] + " — " + k["desc"], "핵심메시지")
                      for i in r["insights"] for k in i["key_messages"]]
             for text, src in pool:
+                if text and PRINCIPLE_SELF_REF.search(text):
+                    # 리포트가 스스로 쓴 '누적 N회 … 집계 기준' 절은 떼고 센다 — 그대로 세면 카운터가 부풀고,
+                    # 줄째 버리면 앞쪽의 진짜 실천 문장까지 빠진다
+                    text = strip_self_ref(text)
                 if text and any(k in text for k in keys):
                     occ.append({"date": label, "sort_date": r["sort_date"], "rtype": r["type"], "id": r["id"],
                                 "text": text[:200], "source": src})
@@ -186,6 +209,8 @@ def aggregate(reports, window_days=31, resolve=_split_names):
                 if k not in seen:
                     seen.add(k); uniq.append(o)
             principles.append({"principle": name, "icon": icon, "count": len(uniq),
+                               "emphasis": sum(1 for o in uniq if o["source"] in PRINCIPLE_EMPHASIS_SRC),
+                               "applied": sum(1 for o in uniq if o["source"] in PRINCIPLE_APPLIED_SRC),
                                "last_seen": max(uniq, key=lambda o: o["sort_date"])["date"],
                                "occurrences": uniq})
     principles.sort(key=lambda p: (-p["count"], p["last_seen"]), reverse=False)

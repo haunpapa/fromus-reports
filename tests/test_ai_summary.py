@@ -43,6 +43,39 @@ def test_stock_jobs_skip_cached_and_cap(tmp_path):
     assert len(stock_jobs(_kb(), c, limit=1)) == 1
 
 
+def test_stock_jobs_ignore_ticker_only_mentions():
+    """오버뷰 티커에는 등락률만 있고 '왜 언급됐나'의 근거가 없다 — 하루 한도와 순위를 차지하지 않게 한다."""
+    from hublib.ai_summary import AiCache, stock_jobs
+    tick = {"date": "2026-12-22", "source": "티커", "label": "오버뷰 티커", "note": "엔비디아(21일) +0.16%"}
+    card = {"date": "2026-12-18", "source": "테마", "label": "전력", "note": "수주 소식"}
+    kb = {"stocks": [{"name": "엔비디아", "count": 5, "ticker_count": 5, "mentions": [tick] * 5},
+                     {"name": "삼성전자", "count": 4, "ticker_count": 3, "mentions": [card, tick, tick, tick]},
+                     {"name": "LS일렉트릭", "count": 2, "ticker_count": 0, "mentions": [card, card]}]}
+    jobs = stock_jobs(kb, AiCache(path="/nonexistent/skip-load.json"))
+    assert [(j["name"], j["as_of"], len(j["ctx"])) for j in jobs] == [("LS일렉트릭", "2026-12-18", 2), ("삼성전자", "2026-12-18", 1)]
+
+
+def _ticker_kb():
+    card = {"date": "2026-12-21", "sort_date": "2026-12-21", "source": "테마", "label": "반도체", "note": "HBM 증설"}
+    tick = {"date": "2026-12-22", "sort_date": "2026-12-22", "source": "티커", "label": "오버뷰 티커", "note": "−1.2%"}
+    return {"build": {"to": "2026-12-22"}, "stocks": [{"name": "삼성전자", "count": 2, "ticker_count": 1, "mentions": [card, tick]},
+                                                      {"name": "엔비디아", "count": 2, "ticker_count": 2, "mentions": [tick, tick]}]}
+
+
+def test_stock_reason_survives_next_build_when_ticker_is_newer(tmp_path):
+    """이유를 만들 때와 캐시에서 다시 읽을 때 같은 날짜를 써야 한다 — 다르면 다음 빌드에서 이유가 사라진다."""
+    from hublib.ai_summary import AiCache, _run_stock_reasons
+    cache = AiCache(str(tmp_path / "ai.json"))
+    call = lambda *a, **k: '{"text": "HBM 증설로 언급"}'
+    first = _run_stock_reasons(_ticker_kb(), cache, call)
+    assert list(first) == ["삼성전자"] and _run_stock_reasons(_ticker_kb(), cache, call) == first
+
+
+def test_weekly_hot_stocks_ignore_ticker_mentions():
+    from hublib.ai_summary import weekly_ctx
+    assert weekly_ctx(_ticker_kb())["핫_종목(언급수)"] == ["삼성전자 1회"]
+
+
 def test_news_batches_skip_cached(tmp_path):
     from hublib.ai_summary import AiCache, news_batches
     c = AiCache(str(tmp_path / "ai.json"))

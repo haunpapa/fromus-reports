@@ -39,3 +39,15 @@ def test_history_enrich_runs_in_parallel_and_isolates_failures(monkeypatch):
     assert done == 2
     assert any("B" in f for f in failures)
     assert sorted(calls) == ["A", "B", "C"]
+
+
+def test_ticker_only_stocks_do_not_crowd_out_candidates(monkeypatch):
+    """시세 줄에만 나온 미국 종목이 상위 후보를 차지하면 국내 종목의 모멘텀이 빠진다."""
+    from hublib import momentum as mm
+    monkeypatch.setenv("MARKET_MOMENTUM_MAX_STOCKS", "1")
+    monkeypatch.setenv("MARKET_MOMENTUM_HISTORY_STOCKS", "0")
+    monkeypatch.setattr(mm, "_build_ticker_map", lambda: {"삼성물산": {"code": "028260"}})
+    monkeypatch.setattr(mm, "_snapshot_market_momentum", lambda name, meta, series: {"score": 1})
+    stocks = [{"name": "엔비디아", "count": 19, "ticker_count": 19}, {"name": "삼성물산", "count": 2, "ticker_count": 0}]
+    mm.enrich_market_momentum({"stocks": stocks, "sectors": []}, {})
+    assert "market_momentum" in stocks[1] and "market_momentum" not in stocks[0]

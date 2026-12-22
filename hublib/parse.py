@@ -242,6 +242,20 @@ def parse_report(path):
         })
     rec["sectors"] = sectors
 
+    # 오버뷰 티커 (v3 템플릿 .extra-market) — 실측 시세 행. 종목 여부 판정은 aggregate(is_ticker_stock)에서.
+    # 미국 종목(엔비디아·AMD 등)은 섹션 04 섹터 칩에 거의 오지 않고 여기에만 나와, 이걸 읽지 않으면 종목 이력이 비었다.
+    # 아래 rec["tickers"](extract.parse_tickers, 허브 등락 표시용)와 달리 값이 함께 적힌 행과 보합도 담는다.
+    overview = []
+    for it in soup.select(".extra-market .ticker-item"):
+        head = " ".join(t.strip() for t in it.find_all(string=True, recursive=False) if t.strip())
+        name = re.sub(r"\s*\([^)]*\)\s*$", "", head).strip()
+        if not name:
+            continue
+        chg_el = it.select_one(".tk-up, .tk-dn")
+        chg = txt(chg_el).replace("▲", "+").replace("▼", "−") if chg_el else ""
+        overview.append({"name": name, "label": head, "value": txt(it.select_one("b")), "change": chg})
+    rec["overview_tickers"] = overview
+
     # 섹션별 라우팅: edu-card(reading vs glossary), check-item, strat/key-row(strategy vs next)
     readings, glossary, actions, strategy, nexts = [], [], [], [], []
     for sec in soup.select(".section"):
