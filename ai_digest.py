@@ -5,7 +5,7 @@
 로직은 hublib/ai_summary.py 에 있고 여기서는 키 확인·HTTP 호출·파일 IO·사용량 로그만 한다.
 키가 없거나 실패해도 exit 0 — 빌드를 막지 않는다.
 
-모델은 Sonnet 5.5(기본). thinking 은 끌 수 없고(`disabled` 는 400) `output_config.effort` 로만 조절한다 —
+모델은 Sonnet 5.6(기본). thinking 은 끌 수 없고(`disabled` 는 400) `output_config.effort` 로만 조절한다 —
 thinking 토큰이 max_tokens 에 포함되므로 상한은 hublib/ai_summary 의 *_MAX_TOKENS 로 여유를 둔다.
 뉴스 neutral 분류만 Batches API 2단계 배치(비용 50%↓, 플래그 최대 하루 지연 수용) —
 weekly/daily/종목 이유는 당일성이 필요해 동기 call(urllib) 유지. SDK 미설치 시 뉴스도 동기 폴백.
@@ -13,14 +13,15 @@ weekly/daily/종목 이유는 당일성이 필요해 동기 call(urllib) 유지.
 import json
 import os
 import sys
+import urllib.error
 import urllib.request
 
 from hublib.ai_summary import AiCache, run
 
 KB_PATH, OUT_PATH = "knowledge_base.json", "ai_digest.json"
-MODEL = os.environ.get("AI_DIGEST_MODEL", "claude-sonnet-5-5")
+MODEL = os.environ.get("AI_DIGEST_MODEL", "claude-sonnet-5-6")
 DEFAULT_EFFORT = "medium"      # 분류·요약은 medium 이면 충분 — 더 올리면 thinking 토큰만 는다
-VALID_EFFORTS = ("low", "medium", "high", "xhigh", "max")   # API 가 받는 값. 잘못된 값은 모든 호출이 400 → 센티널 7일 잠금이라 main 이 먼저 막는다
+VALID_EFFORTS = ("low", "medium", "high", "xhigh", "max")   # API 가 받는 값. 잘못된 값은 모든 호출이 400 이라 main 이 먼저 막는다
 
 
 def effort_from_env(env):
@@ -40,7 +41,7 @@ def bail(msg):
 
 
 def request_body(prompt, max_tokens, model=MODEL, effort=EFFORT):
-    """Messages API 요청 본문. thinking 필드는 보내지 않는다 — Sonnet 5.5 에서 disabled 는 400, 기본이 adaptive."""
+    """Messages API 요청 본문. thinking 필드는 보내지 않는다 — Sonnet 5.6 에서 disabled 는 400, 기본이 adaptive."""
     return {"model": model, "max_tokens": max_tokens,
             "output_config": {"effort": effort},
             "messages": [{"role": "user", "content": prompt}]}
@@ -77,6 +78,15 @@ def _text_of(content):
     return "".join(b.get("text", "") for b in content or [] if b.get("type") == "text")
 
 
+def _http_error_reason(err):
+    """HTTPError → 'HTTP 400 invalid_request_error: 사유'. 본문을 못 읽으면 상태만 — 로그에서 원인을 바로 알기 위한 것."""
+    try:
+        detail = json.loads(err.read().decode("utf-8"))["error"]
+        return f"HTTP {err.code} {detail['type']}: {detail['message']}"
+    except Exception:
+        return f"HTTP {err.code} {err.reason}"
+
+
 def make_call(key, stats):
     """prompt → 응답 텍스트. 실패는 예외로 올려 보내고 호출부(ai_summary)가 단계별로 격리한다.
     stats 에 호출별 사용량을 모은다 — 워커 스레드에서 호출되지만 list.append 만 하므로 안전하다."""
@@ -86,8 +96,11 @@ def make_call(key, stats):
             data=json.dumps(request_body(prompt, max_tokens)).encode("utf-8"),
             headers={"content-type": "application/json", "x-api-key": key,
                      "anthropic-version": API_VERSION})
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
-            res = json.load(r)
+        try:
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+                res = json.load(r)
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(_http_error_reason(e)) from e
         rec = usage_record(res)
         stats.append(rec)
         _warn_stop(rec)

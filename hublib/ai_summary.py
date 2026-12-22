@@ -17,7 +17,7 @@ STOCK_JOBS_PER_RUN = 30
 NEWS_BATCH = 40
 NEWS_MAX_BATCHES = 5
 AI_WORKERS = 6                # 종목·뉴스 호출 동시성 — API 레이트리밋 안쪽에서 지연만 겹치게
-# max_tokens 상한 — Sonnet 5.5 는 thinking 토큰이 max_tokens 에 포함되고(effort 로만 조절, 끌 수 없음)
+# max_tokens 상한 — Sonnet 5.6 은 thinking 토큰이 max_tokens 에 포함되고(effort 로만 조절, 끌 수 없음)
 # 토크나이저가 4.6 대비 약 30% 더 쓴다. 잘리면 파싱 실패 → 실패 센티널이 7일 잠그므로 넉넉히 둔다.
 WEEKLY_MAX_TOKENS = 2000      # 4.6 시절 1200 · 실측 출력 ≈870자
 DAILY_MAX_TOKENS = 600        # 4.6 시절 400 · 3줄×40자
@@ -139,8 +139,9 @@ def _j(obj):
 
 
 _FAIL_KEY = "__fail__"
-FAIL_MAX = 3           # 이 횟수 연속 실패하면 TTL 동안 재시도하지 않는다
+FAIL_MAX = 3           # 못 쓰는 답을 이 횟수 연속 받으면 TTL 동안 재시도하지 않는다 (호출 오류는 세지 않는다)
 FAIL_TTL_DAYS = 7      # TTL 이 지나면 1회 더 시도 (모델·프롬프트가 고쳐졌을 수 있다)
+LOG_ERROR_CHARS = 240  # 오류 사유(크레딧 부족 등)가 잘리지 않을 길이
 
 
 def _fail_info(hit):
@@ -154,7 +155,10 @@ def _usable(hit):
 
 
 def _cached_or_call(cache, key, prompt, call, max_tokens, parse):
-    """캐시 히트면 그대로. 실패도 센티널로 캐시해 FAIL_MAX 회 이후 TTL 까지 재호출하지 않는다.
+    """캐시 히트면 그대로. 못 쓰는 답(파싱 실패·거절·잘림)은 센티널로 캐시해 FAIL_MAX 회 이후 TTL 까지 재호출하지 않는다.
+
+    call 이 낸 예외(크레딧·키·한도·통신)는 답을 받지 못한 것이라 세지 않는다 — 같은 비용이 반복되지 않고,
+    세면 원인을 고친 뒤에도 7일간 요약이 비어 있게 된다(2026-12-22 크레딧 부족 때 실제로 그랬다).
 
     _run_stock_reasons 가 워커 스레드에서 부른다 — 센티널 cache.put 도 성공 put 과 같은
     단일 dict 연산(CPython)이라 스레드 안전성은 기존과 동일하다.
@@ -172,9 +176,14 @@ def _cached_or_call(cache, key, prompt, call, max_tokens, parse):
     if hit is not None:
         return hit
     try:
-        val = parse(parse_json(call(prompt, max_tokens)))
+        text = call(prompt, max_tokens)
     except Exception as e:
-        print(f"  ✗ AI {key}: {repr(e)[:80]}")
+        print(f"  ✗ AI {key}: 호출 실패(다음 빌드에서 재시도) — {repr(e)[:LOG_ERROR_CHARS]}")
+        return None
+    try:
+        val = parse(parse_json(text))
+    except Exception as e:
+        print(f"  ✗ AI {key}: 응답 해석 실패 — {repr(e)[:LOG_ERROR_CHARS]}")
         val = None
     if val is not None:
         cache.put(key, val)                                     # 성공이 센티널을 덮는다
