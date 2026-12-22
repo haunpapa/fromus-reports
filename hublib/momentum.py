@@ -16,7 +16,7 @@ def fetch_index_series(reports):
     if not dates:
         return {}
     lo = min(datetime.date.fromisoformat(d) for d in dates) - datetime.timedelta(days=4)
-    # 리포트가 며칠 없어도 오늘까지 받는다 — 마지막 값의 날짜가 곧 시세 기준일(board.quote_date)이다
+    # 리포트가 며칠 없어도 오늘까지 받는다
     hi = max(max(datetime.date.fromisoformat(d) for d in dates), _today_kst()) + datetime.timedelta(days=1)
     out = {}
     for name, tk in INDEX_TICKERS:
@@ -63,6 +63,12 @@ def _series_return(points, days=5):
         return 0.0
     return vals[-1] / vals[-days-1] - 1.0
 
+def _day_return(points, day):
+    """지수의 그날 등락률. 그날 값이 없으면 None — 지수가 하루 늦게 올라오는 밤에 종목의 오늘과 지수의 어제를 견주지 않는다."""
+    dates = [p.get("date") for p in points or []]
+    i = dates.index(day) if day in dates else 0
+    return _pct(points[i].get("value"), points[i - 1].get("value")) if i else None
+
 def _market_regime(index_series):
     kospi5 = _series_return(index_series.get("코스피"), 5)
     kosdaq5 = _series_return(index_series.get("코스닥"), 5)
@@ -90,42 +96,18 @@ def _ensure_finance_datareader():
         except Exception as install_error:
             raise RuntimeError(f"FinanceDataReader 준비 실패: {install_error}") from first_error
 
-@functools.lru_cache(maxsize=1)   # 한 빌드에서 KRX 목록은 한 번만 — momentum 과 verify 가 공유한다 (호출자는 읽기 전용)
 def _load_krx_listing():
-    try:
-        fdr = _ensure_finance_datareader()
-        df = fdr.StockListing('KRX')
-        rows = []
-        for _, r in df.iterrows():
-            name = str(r.get('Name') or '').strip()
-            code = str(r.get('Code') or '').strip().zfill(6)
-            market = str(r.get('Market') or '').strip()
-            amount = _safe_float(r.get('Amount'), 0) or 0
-            if name and code and code != '000000':
-                rows.append({
-                    "name": name, "code": code, "market": market,
-                    "close": _safe_float(r.get('Close')),
-                    "change_1d": _safe_float(r.get('ChagesRatio'), _safe_float(r.get('ChangeRatio'), 0)) or 0,
-                    "changes": _safe_float(r.get('Changes'), 0) or 0,
-                    "volume": _safe_float(r.get('Volume'), 0) or 0,
-                    "amount": amount,
-                    "marcap": _safe_float(r.get('Marcap'), 0) or 0,
-                })
-        ranked = sorted([r for r in rows if r.get("amount")], key=lambda x: x["amount"])
-        denom = max(1, len(ranked) - 1)
-        for i, r in enumerate(ranked):
-            r["amount_percentile"] = round(i / denom * 100, 1)
-        return rows
-    except Exception as e:
-        print(f"ℹ️ KRX 종목 목록 조회 실패 — 시장 모멘텀 생략 ({repr(e)[:120]})")
-        return []
+    """거래소 상장 종목과 당일 값 (호출자는 읽기 전용)."""
+    from hublib.krx import snapshot
+    return snapshot()["rows"]
 
-@functools.lru_cache(maxsize=1)      # (_load_krx_listing 이 KRX 목록을 캐시한다)
+@functools.lru_cache(maxsize=1)      # (목록 자체는 krx.snapshot 이 캐시한다)
 def _build_ticker_map():
-    rows = _load_krx_listing()
+    from hublib.krx import snapshot
+    snap = snapshot()
     name_map = {}
-    for r in rows:
-        name_map.setdefault(r["name"], r)
+    for r in snap["rows"]:
+        name_map.setdefault(r["name"], {**r, "date": snap["date"]})
     # 지식허브의 약칭/정규화명과 KRX 공식명을 연결하는 최소 보정값
     manual = {
         "네이버": "NAVER",
@@ -145,8 +127,8 @@ def _snapshot_market_momentum(name, meta, index_series):
     """KRX 종목 목록이 제공하는 당일 가격·거래대금 스냅샷으로 빠르게 시장 분위기를 반영한다."""
     ret1 = (_safe_float(meta.get("change_1d"), 0) or 0) / 100.0
     market_key = "코스닥" if "KOSDAQ" in str(meta.get("market", "")).upper() else "코스피"
-    market1 = _series_return(index_series.get(market_key), 1)
-    rel1 = ret1 - market1
+    market1 = _day_return(index_series.get(market_key), meta.get("date"))
+    rel1 = 0.0 if market1 is None else ret1 - market1
     amount_pct = _safe_float(meta.get("amount_percentile"), 50) or 50
     regime = _market_regime(index_series)
     regime_adj = 4 if regime["state"] == "risk_on" else -4 if regime["state"] == "risk_off" else 0
@@ -163,7 +145,7 @@ def _snapshot_market_momentum(name, meta, index_series):
         state, label = "cool", "❄ 시장 냉각"
     else:
         state, label = "flat", "· 시장 유지"
-    reason = f"당일 {ret1*100:+.1f}%, 거래대금 분위 {amount_pct:.0f}, {market_key} 대비 {rel1*100:+.1f}%p"
+    reason = f"당일 {ret1*100:+.1f}%, 거래대금 분위 {amount_pct:.0f}" + ("" if market1 is None else f", {market_key} 대비 {rel1*100:+.1f}%p")
     return {
         "state": state,
         "label": label,

@@ -32,7 +32,7 @@ function drawMine(){ $('#mineList').innerHTML = mineListHtml(); $('#popular').in
 function suggestStocks(raw){
   const key = norm(raw); if(!key) return [];
   const alias = ALIASES.get(key);
-  const listed = QUOTES ? Object.keys(QUOTES.kr).filter(n => !STOCKS.has(n)) : [];
+  const listed = QUOTES ? [...Object.keys(QUOTES.kr), ...Object.keys(QUOTES.etf)].filter(n => !STOCKS.has(n)) : [];
   const hits = [...STOCKS.keys(), ...listed].filter(n => norm(n).includes(key));
   const ranked = [...hits.filter(n => norm(n).startsWith(key)), ...hits.filter(n => !norm(n).startsWith(key))];
   return [...new Set([...(alias ? [alias] : []), ...ranked])].slice(0, SUGGEST_N);

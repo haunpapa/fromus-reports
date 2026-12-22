@@ -311,3 +311,29 @@ def test_verify_screen_still_works_when_unhidden(page, site_url):
         pytest.skip("검증 데이터 없는 빌드(VERIFY_SKIP)")
     page.evaluate("renderVerifyView()")
     page.wait_for_selector("#view-verify .v-score", state="attached", timeout=15000)
+
+
+# ── 시세 기준일 ──
+
+def test_quote_labels_say_what_the_price_is(page, site_url):
+    """장중 값을 종가라고 적지 않고, ETF 는 자기 날짜를 적고, 못 읽은 등락률은 0% 로 꾸미지 않는다"""
+    quotes = {"asof": {"date": "2026-12-21", "intraday": False}, "listed": 2, "kr": {STOCK: [178900, -3.61], "등락모름": [5000, None]},
+              "etf_asof": {"date": "2026-12-22", "intraday": True}, "etf": {"KODEX 200": [80160, -2.73]}, "us": {}}
+    without_sw(page)
+    page.route("**/kb.quotes.*", lambda route: route.fulfill(json=quotes))
+    boot(page, site_url)
+    def shown(name):
+        page.evaluate("n => { location.hash = stockHref(n); }", name)
+        page.wait_for_function("n => QUOTES && document.querySelector('#view-stock h1')?.textContent === n && !document.querySelector('#view-stock .loading')", arg=name)
+        return " ".join(page.inner_text(".stock-q").split())
+    assert shown(STOCK).endswith("12월 21일 종가") and "3.61%" in shown(STOCK)
+    assert shown("KODEX 200").endswith("12월 22일 장중")
+    assert "%" not in shown("등락모름")
+    page.evaluate("QUOTES = {...QUOTES, asof: {date: '2026-12-21', intraday: null}}")
+    page.evaluate("location.hash = '#mine'")
+    assert shown(STOCK).endswith("12월 21일")
+    page.evaluate("QUOTES = {...QUOTES, asof: {date: '', intraday: null}}")
+    page.evaluate("location.hash = '#mine'")
+    page.fill("#addStock", "KODEX")
+    assert "KODEX 200" in page.inner_text("#suggest")
+    assert page.evaluate("quoteNote()") == "국내 시세는 기준일을 확인하지 못했습니다."

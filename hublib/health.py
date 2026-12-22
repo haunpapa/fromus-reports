@@ -48,6 +48,8 @@ def _outside_problems(board, latest, today):
     out, quotes = [], board["quotes"]
     if not quotes["kr"] or not quotes.get("listed") or quotes["asof"]["date"] < latest:
         out.append(_p("warn", "quotes", f"국내 시세가 리포트보다 오래됐거나 비어 있습니다 (기준일 {quotes['asof']['date'] or '없음'}, 종목 {quotes.get('listed', 0)}개)"))
+    if quotes["kr"] and sum(bool(pct) for _, pct in quotes["kr"].values()) * 2 < len(quotes["kr"]):
+        out.append(_p("fail", "quotes_pct", "국내 종목 대부분의 등락률이 비었거나 0% 입니다 — 시세 원본의 항목 이름이 바뀌었는지 확인하세요"))
     if not quotes["us"]:
         out.append(_p("warn", "quotes_us", "해외 시세를 받지 못했습니다"))
     if board.get("ai_date") != latest:

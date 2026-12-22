@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """종목 화면의 시세표 — 거래소 스냅샷(국내·ETF)과 해외 종가. 값마다 기준일을 함께 싣는다."""
-import datetime
+import json
 
-CLOSE_AT = datetime.time(15, 40)          # 정규장 마감 직후까지는 '장중'으로 본다
-OPEN_AT = datetime.time(9, 0)
+ETF_URL = "https://finance.naver.com/api/sise/etfItemList.nhn"
+ETF_CLOCK = "069500"                       # KODEX 200 — 일봉의 마지막 날짜로 ETF 시세가 며칠 자인지 안다
+EMPTY = {"asof": {"date": "", "intraday": None}, "rows": []}
 # 채팅 사전에 티커가 비어 있거나 리포트에만 나오는 해외 종목·자산
 FIXED_TICKERS = {"아이온큐": "IONQ", "리게티": "RGTI", "디웨이브": "QBTS", "키옥시아": "285A.T", "어드반테스트": "6857.T",
                  "ARM": "ARM", "IBM": "IBM", "TMC": "TMC", "델": "DELL", "레딧": "RDDT", "마벨": "MRVL", "블룸에너지": "BE",
@@ -11,15 +12,14 @@ FIXED_TICKERS = {"아이온큐": "IONQ", "리게티": "RGTI", "디웨이브": "Q
                  "금(Gold)": "GC=F", "구리(Copper)": "HG=F"}
 
 
-def market_asof(last_trading_day, now):
-    """시세 기준일. 거래일 장중에 빌드하면 종가가 아니라 그 시각의 값이다."""
-    intraday = last_trading_day == now.date().isoformat() and OPEN_AT <= now.time() < CLOSE_AT
-    return {"date": last_trading_day or "", "intraday": intraday}
+def as_of(date, settled):
+    """시세 기준일. settled: 마감 뒤 값이면 True, 장중 값이면 False, 확인하지 못했으면 None(날짜만 적는다)."""
+    return {"date": date or "", "intraday": None if settled is None or not date else not settled}
 
 
 def _row(r):
     close, pct = r.get("close") or 0, r.get("change_1d")
-    return [round(close), round(pct or 0, 2)] if close > 0 else None
+    return [round(close), None if pct is None else round(pct, 2)] if close > 0 else None
 
 
 def foreign_tickers(chat):
@@ -62,21 +62,24 @@ def fetch_foreign(tickers, download=_download):
     return {n: [*v, currency(tickers[n])] for n, v in changes.items()}
 
 
-def fetch_etfs():
-    """국내 ETF 스냅샷 [{name, close, change_1d}]. 실패하면 []."""
+def fetch_etfs(now):
+    """국내 ETF 시세 → {asof, rows: [{name, close, change_1d}]}. 빌드한 순간의 값이라 날짜를 따로 갖는다. 실패하면 빈 표."""
+    from hublib import krx
+    from hublib.momentum import _safe_float
     try:
-        from hublib.momentum import _ensure_finance_datareader, _safe_float
-        df = _ensure_finance_datareader().StockListing("ETF/KR")
-        return [{"name": str(r["Name"]).strip(), "close": _safe_float(r["Price"]), "change_1d": _safe_float(r["ChangeRate"], 0)}
-                for _, r in df.iterrows()]
+        items = json.loads(krx.fetch_text(ETF_URL, "cp949"))["result"]["etfItemList"]
+        day = max(krx.daily_bars(ETF_CLOCK), default="")
     except Exception as e:
         print(f"[WARN] ETF 시세를 받지 못했습니다 — {repr(e)[:120]}")
-        return []
+        return EMPTY
+    rows = [{"name": str(r.get("itemname") or "").strip(), "close": _safe_float(r.get("nowVal")), "change_1d": _safe_float(r.get("changeRate"))} for r in items]
+    return {"asof": as_of(day, day != now.date().isoformat() or now.time() >= krx.SETTLED_AT), "rows": [r for r in rows if r["name"]]}
 
 
-def build_quotes(listing, etfs, foreign, book, last_trading_day, now):
-    """→ {asof, listed: 거래소 종목 수, kr:{이름:[종가,등락률]}, us:{이름:[종가,등락률,날짜,통화]}}."""
+def build_quotes(listing, etfs, foreign, book):
+    """listing·etfs: {asof, rows} → {asof, listed: 거래소 종목 수, kr:{이름:[종가,등락률]}, etf_asof, etf:{…}, us:{이름:[종가,등락률,날짜,통화]}}."""
     hub_name = {book.quote_key(n): n for n in book.known}
-    listed = {n: v for n, v in ((hub_name.get(r["name"], r["name"]), _row(r)) for r in listing) if v}
-    kr = {**{r["name"]: v for r in etfs if (v := _row(r))}, **listed}
-    return {"asof": market_asof(last_trading_day if kr else "", now), "listed": len(listed), "kr": kr, "us": foreign}
+    kr = {n: v for n, v in ((hub_name.get(r["name"], r["name"]), _row(r)) for r in listing["rows"]) if v}
+    etf = {r["name"]: v for r in etfs["rows"] if (v := _row(r))}
+    return {"asof": listing["asof"] if kr else EMPTY["asof"], "listed": len(kr), "kr": kr,
+            "etf_asof": etfs["asof"], "etf": etf, "us": foreign}

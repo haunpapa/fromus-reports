@@ -126,24 +126,22 @@ def _build_meta(reports, agg, errors):
             "aliases": {k.lower(): v for k, v in STOCK_ALIASES.items()}, "parse_errors": errors}
 
 
-def _last_trading_day(series):
-    """시세 기준일 — 야후 코스피의 마지막 날짜. 받지 못했으면 비워 둔다(추정하면 장중 값이 종가로 적힌다)."""
-    points = (series or {}).get("코스피") or []
-    return points[-1]["date"] if points else ""
-
-
-def fetch_quotes(listing, chat, book, trading_day):
+def fetch_quotes(snap, chat, book):
+    """snap: krx.snapshot(). 기준일은 시세 파일 자신의 날짜다 — 지수는 하루 늦게 올라와 어제 날짜가 적힌다."""
+    from hublib import krx, quotes
     from hublib.config import _now_kst
-    from hublib.quotes import build_quotes, fetch_etfs, fetch_foreign, foreign_tickers
     if os.environ.get("QUOTES_SKIP") == "1":
-        return build_quotes([], [], {}, book, "", _now_kst())
-    return build_quotes(listing, fetch_etfs(), fetch_foreign(foreign_tickers(chat)), book, trading_day, _now_kst())
+        return quotes.build_quotes(quotes.EMPTY, quotes.EMPTY, {}, book)
+    now = _now_kst()
+    listing = {"rows": snap["rows"], "asof": quotes.as_of(snap["date"], krx.is_settled(snap, now))}
+    return quotes.build_quotes(listing, quotes.fetch_etfs(now), quotes.fetch_foreign(quotes.foreign_tickers(chat)), book)
 
 
 def collect(src=".", files=None, json_out="knowledge_base.json"):
     from hublib.aggregate import aggregate
     from hublib.board import build_board
-    from hublib.momentum import _load_krx_listing, enrich_market_momentum, fetch_index_series
+    from hublib.krx import snapshot
+    from hublib.momentum import enrich_market_momentum, fetch_index_series
     from hublib.parse import discover
     from hublib.stocknames import NameBook
 
@@ -154,8 +152,8 @@ def collect(src=".", files=None, json_out="knowledge_base.json"):
     if not reports:
         sys.exit("읽을 수 있는 리포트가 없습니다.")
     chat = load_chat()
-    listing = _load_krx_listing()
-    book = NameBook([r["name"] for r in listing], (chat or {}).get("stocks") or ())
+    snap = snapshot()
+    book = NameBook([r["name"] for r in snap["rows"]], (chat or {}).get("stocks") or ())
     agg = aggregate(reports, resolve=book.resolve)
     index = fetch_index_series(reports)                       # 야후 지수로 리포트 추출값을 덮는다
     agg = {**agg, "series": {**agg["series"], **index}}
@@ -163,11 +161,11 @@ def collect(src=".", files=None, json_out="knowledge_base.json"):
             "market_momentum": enrich_market_momentum(agg, agg["series"])}
     data = merge_chat({"build": meta, "reports": reports, "ai_digest": None, **agg}, chat)
     data = add_whats_new(add_verify(data))
-    quotes = fetch_quotes(listing, chat, book, _last_trading_day(index))
+    quotes = fetch_quotes(snap, chat, book)
     data = check_schema({**data, "board": build_board(reports, chat, quotes, book, meta)})
     with open(json_out, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
     board = data["board"]
     print(f"→ {json_out} ({os.path.getsize(json_out) / 1e6:.1f} MB) · 종목 {len(board['today']['stocks'])} · 찾기 {len(board['find']) + len(board['findold'])}"
-          f" · 일정 {len(board['today']['agenda']['events'])} · 퀴즈 {len(board['quiz'])} · 시세 국내 {len(quotes['kr'])}/해외 {len(quotes['us'])}")
+          f" · 일정 {len(board['today']['agenda']['events'])} · 퀴즈 {len(board['quiz'])} · 시세 국내 {len(quotes['kr'])}({quotes['asof']['date'] or '날짜 모름'})/ETF {len(quotes['etf'])}/해외 {len(quotes['us'])}")
     return data

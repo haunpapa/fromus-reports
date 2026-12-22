@@ -50,8 +50,22 @@ def test_merge_failure_returns_the_unmerged_data(monkeypatch):
     assert out["build"]["chat_merge_error"] and {k: v for k, v in out.items() if k != "build"} == {k: v for k, v in _data().items() if k != "build"}
 
 
-def test_quote_date_is_left_blank_when_index_is_unavailable():
-    """지수를 못 받은 날 리포트 날짜로 대신 적으면, 장중 값이 어제 종가로 표시된다."""
-    from hublib.collect import _last_trading_day
-    assert _last_trading_day({"코스피": [{"date": "2026-12-21", "value": 1}]}) == "2026-12-21"
-    assert _last_trading_day({}) == "" and _last_trading_day(None) == ""
+def test_quotes_are_skipped_without_network(monkeypatch):
+    from hublib.collect import fetch_quotes
+    from hublib.stocknames import NameBook
+    monkeypatch.setenv("QUOTES_SKIP", "1")
+    q = fetch_quotes({"date": "2026-12-22", "rows": [{"name": "현대차", "close": 1.0, "change_1d": 1.0}]}, None, NameBook(["현대차"], fallback=False))
+    assert q["kr"] == {} and q["etf"] == {} and q["asof"]["date"] == ""
+
+
+def test_quotes_carry_the_snapshot_date_and_state(monkeypatch):
+    """지수의 마지막 날짜가 아니라 시세 파일 자신의 날짜를 쓴다"""
+    from hublib import collect, krx, quotes
+    from hublib.stocknames import NameBook
+    monkeypatch.delenv("QUOTES_SKIP", raising=False)
+    monkeypatch.setattr(krx, "is_settled", lambda *_a: True)
+    monkeypatch.setattr(quotes, "fetch_etfs", lambda _now: quotes.EMPTY)
+    monkeypatch.setattr(quotes, "fetch_foreign", lambda _t: {})
+    snap = {"date": "2026-12-22", "rows": [{"name": "현대차", "close": 316000.0, "change_1d": 0.64}]}
+    q = collect.fetch_quotes(snap, None, NameBook(["현대차"], fallback=False))
+    assert q["asof"] == {"date": "2026-12-22", "intraday": False} and q["kr"] == {"현대차": [316000, 0.64]}
