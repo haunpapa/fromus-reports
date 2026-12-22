@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """프롬어스 허브 빌더 — 리포트 HTML 파싱·정규화."""
 import datetime, os, re, sys
+from hublib.extract import headline_lines, parse_flow, parse_quiz, parse_tickers
 from hublib.config import ETF_BRANDS, SECTOR_THEME, STOCK_ALIASES, WEEKDAY_KR, _today_kst, is_market_label
 
 
@@ -151,6 +152,7 @@ def parse_report(path):
     rec = {**meta, "file": os.path.basename(path)}
 
     # 커버
+    rec["headline_lines"] = headline_lines(soup.select_one(".cover-title"))      # txt_tight 가 <br> 을 없애므로 먼저
     rec["headline"] = txt_tight(soup.select_one(".cover-title"))
     rec["subhead"] = txt(soup.select_one(".cover-sub"))
     cover_meta = []
@@ -242,7 +244,8 @@ def parse_report(path):
 
     # 오버뷰 티커 (v3 템플릿 .extra-market) — 실측 시세 행. 종목 여부 판정은 aggregate(is_ticker_stock)에서.
     # 미국 종목(엔비디아·AMD 등)은 섹션 04 섹터 칩에 거의 오지 않고 여기에만 나와, 이걸 읽지 않으면 종목 이력이 비었다.
-    tickers = []
+    # 아래 rec["tickers"](extract.parse_tickers, 허브 등락 표시용)와 달리 값이 함께 적힌 행과 보합도 담는다.
+    overview = []
     for it in soup.select(".extra-market .ticker-item"):
         head = " ".join(t.strip() for t in it.find_all(string=True, recursive=False) if t.strip())
         name = re.sub(r"\s*\([^)]*\)\s*$", "", head).strip()
@@ -250,8 +253,8 @@ def parse_report(path):
             continue
         chg_el = it.select_one(".tk-up, .tk-dn")
         chg = txt(chg_el).replace("▲", "+").replace("▼", "−") if chg_el else ""
-        tickers.append({"name": name, "label": head, "value": txt(it.select_one("b")), "change": chg})
-    rec["tickers"] = tickers
+        overview.append({"name": name, "label": head, "value": txt(it.select_one("b")), "change": chg})
+    rec["overview_tickers"] = overview
 
     # 섹션별 라우팅: edu-card(reading vs glossary), check-item, strat/key-row(strategy vs next)
     readings, glossary, actions, strategy, nexts = [], [], [], [], []
@@ -280,6 +283,8 @@ def parse_report(path):
                               "desc": txt(kr.select_one(".key-desc")), "why": ""})
     rec["readings"], rec["glossary"] = readings, glossary
     rec["actions"], rec["strategy"], rec["next"] = actions, strategy, nexts
+
+    rec["flow"], rec["quiz"], rec["tickers"] = parse_flow(soup), parse_quiz(soup), parse_tickers(soup)
 
     # 인용구
     q = soup.select_one(".daily-quote, .weekly-quote")
@@ -329,18 +334,17 @@ def split_stock_token(span):
 REPORT_RE = re.compile(r"(?:^\d{4}[-.]\d{2}[-.]\d{2}\.html$)|(?:^\d{4}-W\d{1,2}\.html$)"
                        r"|(?:프롬어스.*\d{4}[-.]\d{2}[-.]\d{2}.*\.html$)", re.I)
 
+SKIP_DIRS = {"node_modules", "tests", "_site", "build"}   # 견본 리포트·산출물 — 실데이터로 세면 안 된다
+
 def discover(src):
     found = []
-    for root, _dirs, files in os.walk(src):
-        # 산출물/숨김 폴더 제외
-        if any(seg in root for seg in (os.sep + ".git", os.sep + "node_modules")):
-            continue
+    for root, dirs, files in os.walk(src):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")]   # os.walk 규약: 제자리 수정이 곧 가지치기
         for fn in files:
-            base = os.path.basename(fn)
-            if base in ("hub.html", "index.html", "dashboard.html", "dashboard-glass.html"):
+            if fn in ("hub.html", "index.html", "dashboard.html", "dashboard-glass.html"):
                 continue
-            if base.startswith("report_"):
+            if fn.startswith("report_"):
                 continue
-            if REPORT_RE.match(base):
+            if REPORT_RE.match(fn):
                 found.append(os.path.join(root, fn))
     return sorted(found)

@@ -11,7 +11,7 @@ def test_build_feed_json_feed_1_1():
     data = {"build": {"to": "2026-08-22", "generated": "2026-08-22 07:30"},
             "reports": [{"id": "2026-08-22", "type": "daily", "date": "2026-08-22", "file": "reports/daily/a.html", "headline": "H", "subhead": "S"}],
             "stance": [{"id": "2026-08-22", "date": "2026-08-22", "headline": "H", "points": ["p1", "p2"]}],
-            "whats_new": {"since": "2026-08-21", "new_stocks": [{"name": "신규주", "count": 2}], "surging": [], "new_calls": [], "new_targets": [], "new_reports": ["2026-08-22"]}}
+            "whats_new": {"since": "2026-08-21", "new_stocks": [{"name": "신규주", "count": 2}], "surging": [], "new_calls": [], "new_targets": [{"stock": "구글", "value": "300", "unit": "달러"}], "new_reports": ["2026-08-22"]}}
     f = build_feed(data, base_url="https://example.org/hub/")
     assert f["version"] == "https://jsonfeed.org/version/1.1"
     assert f["feed_url"] == "https://example.org/hub/feed.json"
@@ -20,7 +20,8 @@ def test_build_feed_json_feed_1_1():
     rep = next(i for i in f["items"] if i["id"] == "report:2026-08-22")
     assert rep["url"] == "https://example.org/hub/reports/daily/a.html" and "p1" in rep["content_text"]
     wn = next(i for i in f["items"] if i["id"] == "whatsnew:2026-08-22")
-    assert "신규주" in wn["content_text"] and wn["url"].endswith("hub.html#home")
+    assert "신규주" in wn["content_text"] and wn["url"].endswith("hub.html#today")
+    assert "300" not in wn["content_text"], "채팅 목표가는 싣지 않는다"
 
 
 def test_build_feed_relative_without_base():

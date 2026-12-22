@@ -14,21 +14,15 @@ def _kw_in(kw, text):
     return kw in text
 
 
-def _label_date(label):
-    """리포트 라벨('2026-12-03' 또는 주간 '2026-W27') → 비교용 date. 주간은 그 주 금요일, 파싱 불가는 date.min."""
-    s = str(label or "")
-    if len(s) >= 7 and s[4:6] == "-W":
-        try:
-            return datetime.date.fromisocalendar(int(s[:4]), int(s[6:]), 5)
-        except ValueError:
-            return datetime.date.min
-    try:
-        return datetime.date.fromisoformat(s[:10])
-    except ValueError:
-        return datetime.date.min
+def _split_names(raw):
+    """기본 종목 해석기 — 스팬 하나를 (종목명, 주석) 목록으로. collect 는 종목 사전 기반 해석기(NameBook.resolve)를 넘긴다."""
+    nm0, ann = split_stock_token(raw)
+    return [(nm, ann) for nm in expand_stock_names(normalize_stock(nm0))
+            if nm and nm not in STOCK_STOPWORDS and len(nm) >= 2 and not nm[0].isdigit()]   # 날짜·숫자 토큰(예: '27일') 제거
 
 
-def aggregate(reports, window_days=31):
+def aggregate(reports, window_days=31, resolve=_split_names):
+    """label('2026-W27')은 표시용, sort_date(실제 날짜)는 비교용이다 — label 끼리 비교하면 위클리가 항상 최신이 된다."""
     reports = sorted(reports, key=lambda r: r["sort_date"])
     # 섹터·테마·종목·수급 = '최근 1개월' 윈도우만 집계. 전략·용어·시계열 = 전체.
     valid = [r["sort_date"] for r in reports if r.get("sort_date") and r["sort_date"] <= "9999"]
@@ -69,7 +63,7 @@ def aggregate(reports, window_days=31):
             if not supply and not market:
                 S = _S(theme)
                 S["names"].add(sec["name"]); S["count"] += 1; S["direct"] += 1
-                S["mentions"].append({"date": label, "rtype": r["type"], "id": r["id"],
+                S["mentions"].append({"date": label, "sort_date": r["sort_date"], "rtype": r["type"], "id": r["id"],
                                       "name": sec["name"], "sub": sec["sub"], "kind": "코너",
                                       "stocks": sec["stocks"], "note": sec["note"]})
                 # 대표님 직접 언급 가중: 섹터 노트에 대표님/이혜나가 명시된 경우
@@ -86,19 +80,16 @@ def aggregate(reports, window_days=31):
                 if any(kw and _kw_in(kw.lower(), card_text) for kw in kws):
                     S2 = _S(th)
                     S2["count"] += 1; S2["indirect"] += 1
-                    S2["mentions"].append({"date": label, "rtype": r["type"], "id": r["id"],
+                    S2["mentions"].append({"date": label, "sort_date": r["sort_date"], "rtype": r["type"], "id": r["id"],
                                            "name": sec["name"], "sub": sec["sub"], "kind": card_kind,
                                            "stocks": sec["stocks"], "note": sec["note"]})
 
             if supply:
-                supply_days.append({"date": label, "rtype": r["type"], "id": r["id"],
+                supply_days.append({"date": label, "sort_date": r["sort_date"], "rtype": r["type"], "id": r["id"],
                                     "label": sec["name"], "who": supply_tag(sec["name"]),
                                     "stocks": sec["stocks"], "note": sec["note"]})
             for raw in sec["stocks"]:
-                nm0, ann = split_stock_token(raw)
-                for nm in expand_stock_names(normalize_stock(nm0)):
-                    if not nm or nm in STOCK_STOPWORDS or len(nm) < 2 or nm[0].isdigit():
-                        continue   # 날짜·숫자 토큰(예: '27일') 제거
+                for nm, ann in resolve(raw):
                     T = stocks.setdefault(nm, {"name": nm, "mentions": [], "sectors": set(),
                                                "themes": set(), "supply_tags": set(),
                                                "targets": [], "count": 0,
@@ -111,28 +102,26 @@ def aggregate(reports, window_days=31):
                     if supply:
                         T["supply_count"] += 1
                         T["supply_tags"].add(supply_tag(sec["name"]))
-                        T["mentions"].append({"date": label, "rtype": r["type"], "id": r["id"],
+                        T["mentions"].append({"date": label, "sort_date": r["sort_date"], "rtype": r["type"], "id": r["id"],
                                               "source": "수급", "label": supply_tag(sec["name"]),
                                               "annotation": ann, "note": sec["note"][:160]})
                     elif market:
-                        T["mentions"].append({"date": label, "rtype": r["type"], "id": r["id"],
+                        T["mentions"].append({"date": label, "sort_date": r["sort_date"], "rtype": r["type"], "id": r["id"],
                                               "source": "시황", "label": sec["name"],
                                               "annotation": ann, "note": sec["note"][:200]})
                     else:
                         T["theme_count"] += 1
                         T["sectors"].add(sec["name"]); T["themes"].add(theme)
                         S["stocks"].add(nm)
-                        T["mentions"].append({"date": label, "rtype": r["type"], "id": r["id"],
+                        T["mentions"].append({"date": label, "sort_date": r["sort_date"], "rtype": r["type"], "id": r["id"],
                                               "source": "테마", "label": sec["name"], "theme": theme,
                                               "annotation": ann, "note": sec["note"][:200]})
 
         # ── 오버뷰 티커 종목: 같은 리포트의 섹터 칩에 없던 종목만 1회 (등락률을 annotation으로) ──
-        for tk in r.get("tickers") or []:
+        for tk in r.get("overview_tickers") or []:
             if not is_ticker_stock(tk.get("name")):
                 continue
-            for nm in expand_stock_names(normalize_stock(tk["name"])):
-                if not nm or nm in STOCK_STOPWORDS or len(nm) < 2 or nm[0].isdigit():
-                    continue
+            for nm, _ in resolve(" ".join(filter(None, (tk["name"], tk.get("change"))))):
                 T = stocks.setdefault(nm, {"name": nm, "mentions": [], "sectors": set(),
                                            "themes": set(), "supply_tags": set(),
                                            "targets": [], "count": 0,
@@ -141,7 +130,7 @@ def aggregate(reports, window_days=31):
                     continue   # 섹터 칩에서 이미 집계된 리포트 — 이중 집계 방지
                 T["count"] += 1
                 T["ticker_count"] += 1
-                T["mentions"].append({"date": label, "rtype": r["type"], "id": r["id"],
+                T["mentions"].append({"date": label, "sort_date": r["sort_date"], "rtype": r["type"], "id": r["id"],
                                       "source": "티커", "label": "오버뷰 티커",
                                       "annotation": tk.get("change") or "",
                                       "note": " ".join(filter(None, (tk.get("label"), tk.get("value"), tk.get("change"))))[:120]})
@@ -158,7 +147,7 @@ def aggregate(reports, window_days=31):
                 S3["count"] += 1; S3["indirect"] += 1; S3["rep"] += 1
                 pos = rep_text.find(kw_hit.lower())
                 snippet = rep_raw[max(0, pos - 40):pos + 80].strip()
-                S3["mentions"].append({"date": label, "rtype": r["type"], "id": r["id"],
+                S3["mentions"].append({"date": label, "sort_date": r["sort_date"], "rtype": r["type"], "id": r["id"],
                                        "name": "이혜나 대표님 발언", "sub": "", "kind": "대표님",
                                        "stocks": [], "note": f"대표님 발언: “…{snippet}…”"})
     # set → list
@@ -210,7 +199,7 @@ def aggregate(reports, window_days=31):
                     # 줄째 버리면 앞쪽의 진짜 실천 문장까지 빠진다
                     text = strip_self_ref(text)
                 if text and any(k in text for k in keys):
-                    occ.append({"date": label, "rtype": r["type"], "id": r["id"],
+                    occ.append({"date": label, "sort_date": r["sort_date"], "rtype": r["type"], "id": r["id"],
                                 "text": text[:200], "source": src})
         if occ:
             # 날짜 중복 정리
@@ -222,8 +211,7 @@ def aggregate(reports, window_days=31):
             principles.append({"principle": name, "icon": icon, "count": len(uniq),
                                "emphasis": sum(1 for o in uniq if o["source"] in PRINCIPLE_EMPHASIS_SRC),
                                "applied": sum(1 for o in uniq if o["source"] in PRINCIPLE_APPLIED_SRC),
-                               # 주간 'YYYY-Www'와 일자 'YYYY-MM-DD'를 문자열로 비교하면 W27이 12월보다 커진다
-                               "last_seen": max(uniq, key=lambda o: _label_date(o["date"]))["date"],
+                               "last_seen": max(uniq, key=lambda o: o["sort_date"])["date"],
                                "occurrences": uniq})
     principles.sort(key=lambda p: (-p["count"], p["last_seen"]), reverse=False)
     principles.sort(key=lambda p: p["count"], reverse=True)
@@ -237,14 +225,14 @@ def aggregate(reports, window_days=31):
                 continue
             glossary[term] = {"term": term, "tag": g.get("tag", ""),
                               "body": g["body"], "date": r.get("date") or r.get("id"),
-                              "id": r["id"]}
+                              "sort_date": r["sort_date"], "id": r["id"]}
 
     # ── 이벤트/촉매 (참고용) ──
     events = []
     for r in reports:
         for n in r["next"]:
             events.append({"title": n["title"], "desc": n["desc"],
-                           "seen": r.get("date") or r.get("id"), "id": r["id"]})
+                           "seen": r.get("date") or r.get("id"), "sort_date": r["sort_date"], "id": r["id"]})
 
     # ── 센티멘트(리포트 톤) — 키워드 사전 기반 ──
     POS_WORDS = ("상승", "급등", "강세", "반등", "돌파", "호재", "순매수", "상향", "개선",
@@ -303,38 +291,8 @@ def aggregate(reports, window_days=31):
         "window_days": window_days,
         "stance": stance,
         "principles": principles,
-        "glossary": sorted(glossary.values(), key=lambda x: x["date"], reverse=True),
+        "glossary": sorted(glossary.values(), key=lambda x: x["sort_date"], reverse=True),
         "events": events,
         "sentiment": sentiment,
         "series": {k: v for k, v in series.items()},
     }
-
-def build_search(reports, agg):
-    idx = []
-    def add(kind, title, snippet, date, rid, tags=None, extra=None):
-        idx.append({"kind": kind, "title": title or "", "snippet": (snippet or "")[:300],
-                    "date": date or "", "id": rid or "", "tags": tags or [], "extra": extra or {}})
-    for r in reports:
-        label = r.get("date") or r.get("id")
-        for t in r["timeline"]:
-            add("타임라인", t["title"], t["desc"], label, r["id"],
-                [x["text"] for x in t["tags"]])
-        for i in r["insights"]:
-            if i["quote"]:
-                add("인사이트", i["name"], i["quote"], label, r["id"], [i["role"]])
-            for k in i["key_messages"]:
-                add("핵심메시지", k["title"], k["desc"], label, r["id"], [i["name"]])
-        for rd in r["readings"]:
-            add("리서치/자료", rd["title"], rd["body"], label, r["id"], [rd["tag"]])
-        for s in r["sectors"]:
-            add("섹터", s["name"], s["note"], label, r["id"], s["stocks"])
-    for st in agg["stocks"]:
-        add("종목", st["name"], "; ".join(m["annotation"] for m in st["mentions"] if m["annotation"])[:300],
-            st["mentions"][-1]["date"] if st["mentions"] else "", "",
-            st["themes"], {"count": st["count"]})
-    for g in agg["glossary"]:
-        add("용어", g["term"], g["body"], g["date"], g["id"], [g["tag"]])
-    for p in agg["principles"]:
-        add("전략원칙", p["principle"], "; ".join(o["text"] for o in p["occurrences"][:3]),
-            p["last_seen"], "", [], {"count": p["count"]})
-    return idx

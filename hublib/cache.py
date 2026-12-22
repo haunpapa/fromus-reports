@@ -2,13 +2,26 @@
 """리포트 파싱 결과 증분 캐시 — 파일 내용 sha1 기준 무효화.
 
 리포트 HTML 은 한번 커밋되면 내용이 바뀌지 않으므로, 파일 내용 해시가 같으면
-직전 파싱 결과를 재사용한다. 파서(hublib.parse.parse_report) 로직이 바뀌면
+직전 파싱 결과를 재사용한다. 파서(PARSER_FILES) 로직이 바뀌면
 파서 해시 스탬프(__parser__)로 캐시 자체가 무효화된다 (CI restore-keys 폴백에도 안전).
 """
 import copy
 import hashlib
 import json
 import os
+
+
+_HERE = os.path.dirname(__file__)
+PARSER_FILES = tuple(os.path.join(_HERE, n) for n in ("parse.py", "extract.py"))   # parse_report 의 출력을 결정하는 파일 전부
+
+
+def parser_stamp(files=PARSER_FILES):
+    """파서 소스 내용의 해시 — 하나라도 바뀌면 달라진다."""
+    h = hashlib.sha1()
+    for p in files:
+        with open(p, "rb") as f:
+            h.update(f.read())
+    return h.hexdigest()
 
 
 class ParseCache:
@@ -19,7 +32,10 @@ class ParseCache:
                 self.data = json.load(f)
         except Exception:
             self.data = {}
-        self.dirty = False; _ps = hashlib.sha1(open(os.path.join(os.path.dirname(__file__), "parse.py"), "rb").read()).hexdigest(); (None if self.data.get("__parser__") == _ps else self.data.clear()); self.data["__parser__"] = _ps  # 파서 로직 변경 시 캐시 전체 무효화 — CI restore-keys가 구캐시를 복원해도 안전
+        self.dirty = False
+        stamp = parser_stamp()
+        if self.data.get("__parser__") != stamp:      # 파서가 바뀌면 전체 무효화 — CI restore-keys 가 구캐시를 복원해도 안전
+            self.data = {"__parser__": stamp}
 
     def get_or_parse(self, filepath, parser):
         """filepath 내용 해시가 캐시와 같으면 저장된 파싱 결과(사본)를 반환,

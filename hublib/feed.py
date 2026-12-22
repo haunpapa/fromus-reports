@@ -26,9 +26,7 @@ def _whatsnew_item(w, to, base):
         parts.append("언급 급증: " + ", ".join(f"{x['name']} {x['prev']}→{x['recent']}" for x in w["surging"][:10]))
     if w.get("new_calls"):
         parts.append(f"새 콜 {len(w['new_calls'])}건")
-    if w.get("new_targets"):
-        parts.append("새 목표가: " + ", ".join(f"{x['stock']} {x['value']}{x['unit']}" for x in w["new_targets"][:10]))
-    return {"id": f"whatsnew:{to}", "url": _join(base, "hub.html#home"), "title": f"오늘 달라진 것 — {to}",
+    return {"id": f"whatsnew:{to}", "url": _join(base, "hub.html#today"), "title": f"오늘 달라진 것 — {to}",
             "date_published": to + PUBLISH_TIME, "content_text": "\n".join(parts) or "변화 없음"}
 
 

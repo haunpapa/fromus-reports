@@ -18,7 +18,7 @@ def _report(rid, actions=(), quotes=(), keymsgs=(), sectors=(), tickers=None, rt
         "sectors": [{"name": n, "sub": "", "note": "", "stocks": st} for n, st in sectors],
     }
     if tickers is not None:
-        rec["tickers"] = tickers
+        rec["overview_tickers"] = tickers
     return rec
 
 
@@ -118,7 +118,7 @@ def test_parse_reads_overview_tickers(tmp_path):
     </div></details></body></html>"""
     p = tmp_path / "2026-12-03.html"
     p.write_text(html, encoding="utf-8")
-    t = parse_report(str(p))["tickers"]
+    t = parse_report(str(p))["overview_tickers"]
     assert [x["name"] for x in t] == ["KOSPI", "엔비디아", "거래대금"]
     assert t[0]["value"] == "5,518.27" and t[0]["change"] == "+3.17%"
     assert t[1]["label"] == "엔비디아(2일)" and t[1]["change"] == "−3.16%"

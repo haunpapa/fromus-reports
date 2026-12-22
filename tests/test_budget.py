@@ -1,15 +1,15 @@
 # -*- coding: utf-8 -*-
 """kb 출력 크기 예산 — KB_BUDGET_CHECK=1 일 때만(렌더 직후 cwd 의 kb.*.json). 초과는 경고이지 실패가 아니다.
-실패 조건은 '코어가 예산의 2배' 뿐 — 데이터가 자라도 첫 화면 전송을 지키기 위한 하드 게이트."""
+실패 조건은 '첫 화면 청크(today)가 예산의 2배' 뿐 — 데이터가 자라도 휴대폰 첫 화면 전송을 지킨다."""
 import glob
 import os
 import re
 
 import pytest
 
-# search 는 지연 로딩 청크다. hay 사전 토큰화(raw 의 약 40%)는 2026-09 에 제거 — 클라이언트가 재계산한다.
-# 예산 6.0MB 는 hay 포함 시절 실측 기준이라 여유가 크다(첫 빌드부터 우는 경보는 곧 무시된다).
-BUDGET_MB = {"core": 2.5, "chat": 3.5, "search": 6.0, "glossary": 1.0, "stockchat": 3.0}
+# 2026-12 실측(today 0.10 · 종목 조각 최대 1.13 · find 1.05 · findold 1.86 · quiz 0.35 · quotes 0.14 · core 1.47 · glossary 1.05)의 약 두 배
+BUDGET_MB = {"today": 0.25, "quotes": 0.3, "quiz": 0.8, "find": 2.0, "findold": 4.0, "core": 3.0, "glossary": 2.0,
+             **{f"stock{letter}": 2.5 for letter in "abcdefgh"}}
 
 
 @pytest.mark.skipif(os.environ.get("KB_BUDGET_CHECK") != "1", reason="KB_BUDGET_CHECK=1 일 때만")
@@ -25,8 +25,8 @@ def test_kb_chunks_within_budget():
         budget = BUDGET_MB.get(name)
         flag = "" if budget is None or mb <= budget else " ⚠ 예산 초과"
         lines.append(f"| {name} | {mb:.2f} MB | {budget or '-'} MB |{flag}")
-        if name == "core" and mb > BUDGET_MB["core"] * 2:
-            hard_fail.append(f"core {mb:.2f}MB > {BUDGET_MB['core']*2}MB")
+        if name == "today" and mb > budget * 2:
+            hard_fail.append(f"today {mb:.2f}MB > {budget * 2}MB")
     os.makedirs("build", exist_ok=True)
     with open("build/report.md", "a", encoding="utf-8") as f:
         f.write("\n### 크기 예산\n\n| 청크 | 실제 | 예산 |\n|---|---|---|\n" + "\n".join(lines) + "\n")

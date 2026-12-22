@@ -16,7 +16,8 @@ def fetch_index_series(reports):
     if not dates:
         return {}
     lo = min(datetime.date.fromisoformat(d) for d in dates) - datetime.timedelta(days=4)
-    hi = max(datetime.date.fromisoformat(d) for d in dates) + datetime.timedelta(days=2)
+    # 리포트가 며칠 없어도 오늘까지 받는다 — 마지막 값의 날짜가 곧 시세 기준일(board.quote_date)이다
+    hi = max(max(datetime.date.fromisoformat(d) for d in dates), _today_kst()) + datetime.timedelta(days=1)
     out = {}
     for name, tk in INDEX_TICKERS:
         try:
