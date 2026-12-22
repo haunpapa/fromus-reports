@@ -103,6 +103,11 @@ def weekly_ctx(kb):
             "포착된_이벤트": [{"seen": e["seen"], "title": e["title"]} for e in kb.get("events", []) if (e.get("seen") or "") >= cutoff][:12]}
 
 
+def _day(m):
+    """멘션의 실제 날짜 — 위클리 라벨('2026-W27')은 문자열로 비교하면 항상 최신이 된다."""
+    return m.get("sort_date") or m.get("date") or ""
+
+
 def stock_jobs(kb, cache, limit=STOCK_JOBS_PER_RUN):
     """언급 많은 순으로, (종목, 최근 언급일) 키가 캐시에 없는 종목만 limit 개."""
     jobs = []
@@ -110,12 +115,12 @@ def stock_jobs(kb, cache, limit=STOCK_JOBS_PER_RUN):
         ms = s.get("mentions") or []
         if not ms:
             continue
-        last = max(m.get("date") or "" for m in ms)
+        last = max(_day(m) for m in ms)
         key = f"stock:{s['name']}:{last}"
         if _usable(cache.get(key)):
             continue
         ctx = [{"date": m.get("date"), "label": m.get("label") or m.get("theme") or "", "note": (m.get("note") or "")[:160]}
-               for m in sorted(ms, key=lambda m: m.get("date") or "", reverse=True)[:6]]
+               for m in sorted(ms, key=_day, reverse=True)[:6]]
         jobs.append({"name": s["name"], "key": key, "as_of": last, "ctx": ctx})
         if len(jobs) >= limit:
             break
@@ -204,7 +209,7 @@ def _run_stock_reasons(kb, cache, call):
     for s in kb.get("stocks") or []:          # 이번에 새로 만들지 않았어도 캐시에 있는 최신 것은 싣는다
         ms = s.get("mentions") or []
         if ms and s["name"] not in reasons:
-            hit = cache.get(f"stock:{s['name']}:{max(m.get('date') or '' for m in ms)}")
+            hit = cache.get(f"stock:{s['name']}:{max(_day(m) for m in ms)}")
             if _usable(hit):
                 reasons[s["name"]] = hit
     return reasons

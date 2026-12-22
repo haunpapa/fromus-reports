@@ -31,17 +31,17 @@ def test_inject_app_src_replaces_marker_without_backslash_mangling():
     assert "/*APPSRC*/" in out and "/*ENDAPPSRC*/" in out
 
 
-def test_inject_core_preload_replaces_marker():
-    from hublib.render import inject_core_preload
+def test_inject_kb_preload_replaces_marker():
+    from hublib.render import inject_kb_preload
     shell = "<head>\n<!--KBPRELOAD-->\n</head>"
-    out = inject_core_preload(shell, "kb.core.abc123.json")
-    assert '<link rel="preload" as="fetch" type="application/json" href="./kb.core.abc123.json" crossorigin>' in out
+    out = inject_kb_preload(shell, "kb.today.abc123.json")
+    assert '<link rel="preload" as="fetch" type="application/json" href="./kb.today.abc123.json" crossorigin>' in out
     assert "<!--KBPRELOAD-->" not in out
 
 
-def test_inject_core_preload_is_noop_without_marker():
-    from hublib.render import inject_core_preload
-    assert inject_core_preload("<head></head>", "kb.core.x.json") == "<head></head>"
+def test_inject_kb_preload_is_noop_without_marker():
+    from hublib.render import inject_kb_preload
+    assert inject_kb_preload("<head></head>", "kb.core.x.json") == "<head></head>"
 
 
 def test_template_has_app_marker_and_no_inline_app_code():
@@ -51,81 +51,87 @@ def test_template_has_app_marker_and_no_inline_app_code():
 
 
 def _mini_data():
+    detail = {"rows": [], "sectors": [], "news": [{"d": "2026-08-22", "t": "실적", "o": "한경", "u": "https://x/1"},
+                                                    {"d": "2026-08-21", "t": "맛집", "o": "한경", "u": "https://x/2"}]}
     return {
-        "build": {"schema": 2, "generated": "2026-08-23 07:30", "to": "2026-08-22"},
+        "build": {"schema": 3, "generated": "2026-08-23 07:30", "to": "2026-08-22"},
         "reports": [{"type": "daily", "date": "2026-08-22", "id": "2026-08-22", "sort_date": "2026-08-22",
                      "file": "reports/daily/x.html", "headline": "H", "subhead": "S",
                      "timeline": [{"title": "t"}], "insights": [{"name": "n"}], "glossary": []}],
-        "search": [{"kind": "종목", "title": "삼성전자", "snippet": "", "date": "", "id": "", "tags": []}],
         "glossary": [{"term": "PER", "body": "..."}],
-        "stocks": [{"name": "삼성전자", "count": 3, "mentions": [],
-                    "chat": {"count": 10, "signals": 4, "stance": {"bullish": 2, "bearish": 0, "watch": 1},
-                             "targets": [{"value": "90000"}],
-                             "opinions": [{"date": "2026-08-0%d" % i} for i in range(1, 8)],
-                             "news": [{"date": "2026-08-0%d" % i, "url": "https://x/%d" % i} for i in range(1, 8)],
-                             "market_news": [{"date": "2026-08-01"}, {"date": "2026-08-02"}]}},
-                   {"name": "기아", "count": 1, "mentions": []}],
-        "sectors": [], "chat": {"build": {"messages": 1}, "themes": {"반도체": {}}, "co_edges": [{"a": "A", "b": "B", "w": 2}],
-                                "actions": [1, 2], "strategy": [1], "targets": [], "qna": [], "news": [1, 2, 3],
-                                "readings": [], "glossary": []},
+        "stocks": [{"name": "삼성전자", "count": 3, "mentions": [], "chat": {"count": 10}}, {"name": "기아", "count": 1, "mentions": []}],
+        "sectors": [], "chat": {"news": [1]},
+        "board": {"today": {"build": {}}, "stocks": {"a": {"삼성전자": detail}, "b": {}}, "quotes": {"kr": {}}, "find": [{"d": "x"}],
+                  "findold": [], "quiz": [], "coverage": []},
     }
 
 
-def test_slim_reports_keeps_only_ui_fields():
+def _frozen(data):
+    return json.dumps(data, ensure_ascii=False, sort_keys=True)
+
+
+def test_slim_reports_keeps_only_list_fields():
     from hublib.split import slim_reports
-    out = slim_reports(_mini_data()["reports"])
-    assert out == [{"type": "daily", "date": "2026-08-22", "id": "2026-08-22", "sort_date": "2026-08-22",
-                    "file": "reports/daily/x.html", "headline": "H", "subhead": "S"}]
+    assert slim_reports(_mini_data()["reports"]) == [{"type": "daily", "date": "2026-08-22", "id": "2026-08-22", "sort_date": "2026-08-22",
+                                                      "file": "reports/daily/x.html", "headline": "H", "subhead": "S"}]
 
 
-def test_slim_reports_does_not_mutate_input():
-    from hublib.split import slim_reports
-    data = _mini_data()
-    before = json.dumps(data, ensure_ascii=False, sort_keys=True)
-    slim_reports(data["reports"])
-    assert json.dumps(data, ensure_ascii=False, sort_keys=True) == before
-
-
-def test_split_payload_core_and_chunks():
+def test_split_payload_chunks():
     from hublib.split import split_payload
     data = _mini_data()
-    core, chunks = split_payload(data)
-
-    # 코어에서 빠지는 것
-    assert "search" not in core and "glossary" not in core
-    assert core["build"]["counts"] == {"glossary": 1, "search": 1}
-    assert core["reports"][0].keys() == {"type", "date", "id", "sort_date", "file", "headline", "subhead"}
-    # chat 은 관계망·섹터 카드가 쓰는 themes/co_edges 와 섹션 개수만 남는다
-    assert set(core["chat"].keys()) == {"build", "themes", "co_edges", "counts"}
-    assert core["chat"]["counts"]["news"] == 3 and core["chat"]["counts"]["actions"] == 2
-    # 종목 chat 은 초기 표시분만 + 전체 개수
-    sc = core["stocks"][0]["chat"]
-    assert len(sc["opinions"]) == 3 and sc["opinions_n"] == 7
-    assert len(sc["news"]) == 4 and sc["news_n"] == 7
-    assert sc["market_news"] == [] and sc["market_news_n"] == 2
-    assert sc["stance"] == {"bullish": 2, "bearish": 0, "watch": 1} and sc["targets"] == [{"value": "90000"}]
-    assert "chat" not in core["stocks"][1]
-
-    # 청크
-    assert chunks["search"] == data["search"]
-    assert chunks["glossary"] == data["glossary"]
-    assert chunks["chat"] == data["chat"]
-    assert list(chunks["stockchat"].keys()) == ["삼성전자"]
-    assert chunks["stockchat"]["삼성전자"] == data["stocks"][0]["chat"]
+    chunks = split_payload(data)
+    assert chunks["today"] == data["board"]["today"] and chunks["stocka"] == data["board"]["stocks"]["a"]
+    assert chunks["glossary"] == data["glossary"], "fromus-report 스킬이 용어 중복 확인에 쓴다"
+    assert all(name.isalpha() and name.islower() for name in chunks), "sw.js KB_RE 가 알아보는 이름이어야 옛 파일이 정리된다"
 
 
-def test_split_payload_without_chat():
+def test_core_keeps_what_report_skill_reads():
+    """fromus-report 스킬(kb_context.py)이 배포된 core 청크에서 읽는 필드 — 빠지면 리포트 제작이 조용히 망가진다."""
     from hublib.split import split_payload
-    data = _mini_data(); data.pop("chat")
-    for s in data["stocks"]: s.pop("chat", None)
-    core, chunks = split_payload(data)
-    assert "chat" not in core
-    assert chunks["chat"] is None and chunks["stockchat"] == {}
+    data = {**_mini_data(), "principles": [1], "events": [2], "sentiment": [3], "series": {"코스피": []}}
+    core = split_payload(data)["core"]
+    assert {"build", "stocks", "sectors", "principles", "events", "sentiment", "series", "reports"} <= set(core)
+    assert not {"board", "chat", "glossary"} & set(core) and all("chat" not in s for s in core["stocks"])
 
 
-def test_split_payload_does_not_mutate_input():
-    from hublib.split import split_payload
+def test_split_and_attach_do_not_mutate_input():
+    from hublib.split import attach_ai, split_payload
     data = _mini_data()
-    before = json.dumps(data, ensure_ascii=False, sort_keys=True)
-    split_payload(data)
-    assert json.dumps(data, ensure_ascii=False, sort_keys=True) == before
+    before = _frozen(data)
+    split_payload(attach_ai(data, _digest()))
+    assert _frozen(data) == before
+
+
+def _digest(day="2026-08-22"):
+    return {"range": f"2026-08-16~{day}", "daily": {"date": day, "lines": ["한 줄"]}, "digest": {"title": "주간", "summary": "요약"},
+            "stock_reasons": {"삼성전자": {"text": "HBM", "as_of": day}}, "news_flags": {"https://x/2": "neutral", "https://x/1": "relevant"}}
+
+
+def test_attach_ai_adds_summary_reason_and_drops_neutral_news():
+    from hublib.split import attach_ai
+    board = attach_ai(_mini_data(), _digest())["board"]
+    assert board["today"]["ai"] == {"daily": ["한 줄"], "weekly": {"title": "주간", "summary": "요약"}}
+    stock = board["stocks"]["a"]["삼성전자"]
+    assert stock["why"]["text"] == "HBM" and [n["u"] for n in stock["news"]] == ["https://x/1"]
+
+
+def test_stale_ai_summary_is_not_shown_as_today():
+    from hublib.split import attach_ai
+    assert attach_ai(_mini_data(), _digest("2026-08-10"))["board"]["today"]["ai"] == {}
+
+
+def test_without_ai_nothing_changes():
+    from hublib.split import attach_ai
+    data = _mini_data()
+    assert attach_ai(data, None) is data
+
+
+def test_chat_price_targets_are_not_published():
+    """채팅 목표가는 싣지 않기로 했다(2026-08-23). 리포트에 적힌 목표가는 그대로 둔다."""
+    from hublib.split import build_core
+    data = {**_mini_data(), "whats_new": {"new_stocks": [1], "new_targets": [{"stock": "구글", "value": "300"}]},
+            "stocks": [{"name": "구글", "chat_only": True, "targets": [{"value": "300", "sharer": "아무개"}]}, {"name": "삼성전자", "targets": [{"value": "90000"}]}]}
+    core = build_core(data)
+    assert "targets" not in core["stocks"][0] and core["stocks"][1]["targets"] == [{"value": "90000"}]
+    assert core["whats_new"] == {"new_stocks": [1]}
+    assert build_core({**data, "whats_new": None})["whats_new"] is None

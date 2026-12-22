@@ -1,10 +1,10 @@
-/* From Us Knowledge Hub — Service Worker v5
+/* From Us Knowledge Hub — Service Worker v6
    셸(html): stale-while-revalidate — 캐시 즉시 표시 + 백그라운드 갱신
    kb.<chunk>.<hash>.json: cache-first — 해시가 바뀌면 URL이 바뀌므로 영구 캐시 안전.
    청크별로 구 해시만 정리한다 (chat 청크를 받으면서 core 캐시를 지우면 안 된다).
    /reports/: 별도 캐시(fu-reports-v1) + FIFO 상한 — 리포트는 매일 늘므로 방치하면 무한 증식.
-   v5 범프: v4 에 SWR 로 쌓인 레거시 /reports/ 잔류분(~7.7MB)을 activate 정리로 통째 회수. */
-const CACHE = 'fu-hub-v5';
+   v6: 허브 리뉴얼(2026-12) — 옛 셸·옛 청크(search·chat·stockchat)를 activate 에서 통째로 비운다. */
+const CACHE = 'fu-hub-v6';
 const REPORTS_CACHE = 'fu-reports-v1';
 const REPORTS_MAX = 30;                       // FIFO 상한 — 리포트는 매일 늘므로 방치하면 무한 증식
 const PRECACHE = ['./hub.html'];

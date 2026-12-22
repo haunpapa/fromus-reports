@@ -39,6 +39,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20        # fetch_prices 행 방어 — 정상 빌드는 5분 이내
+    outputs:
+      health: ${{ steps.health.outputs.result }}
     steps:
       - uses: actions/checkout@v6
 
@@ -62,7 +64,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/parse_cache.json
-          key: parse-cache-${{ hashFiles('reports/**/*.html', 'hublib/parse.py') }}
+          key: parse-cache-${{ hashFiles('reports/**/*.html', 'hublib/parse.py', 'hublib/extract.py') }}
           restore-keys: parse-cache-
 
       # 가격은 매일 자라므로 내용 해시를 키로 쓸 수 없다 —
@@ -88,7 +90,6 @@ jobs:
       - name: Collect (파싱·집계·시세 — 1회만)
         env:
           MARKET_MOMENTUM_AUTO_INSTALL: "0"   # CI 는 requirements 로만 설치 — 런타임 pip 금지(누락 시 조용한 6초 설치 대신 즉시 에러 → 모멘텀 생략)
-          MARKET_MOMENTUM_HISTORY_STOCKS: "40"   # 정밀 보강 복원 — SIGALRM 제거·8워커 병렬화로 이제 ~10초 (2026-09 후속 A2)
           PYTHONUNBUFFERED: "1"               # 로그 실시간 flush — 스텝 내부 구간 프로파일링 가능하게
         run: python build_hub.py --phase collect --src . --json knowledge_base.json
 
@@ -109,6 +110,16 @@ jobs:
         env:
           SITE_BASE_URL: ${{ vars.SITE_BASE_URL }}   # 리포 Variables 에 Pages URL — 없으면 feed.json 이 상대 URL
         run: python build_hub.py --phase render --json knowledge_base.json --out hub.html
+
+      # 결과만 남기고 배포는 계속한다 — 읽을 수 있는 화면은 올리고, 끊긴 사실은 아래 freshness job 이 실패로 알린다.
+      - name: 데이터 끊김 검사
+        id: health
+        run: |
+          if python build_hub.py --phase check --json knowledge_base.json; then
+            echo "result=ok" >> "$GITHUB_OUTPUT"
+          else
+            echo "result=fail" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Run tests
         # e2e 는 브라우저 설치 후 별도 스텝에서 돈다 — pytest-playwright 가 설치 단일화로 이 시점에 이미 깔려 있어,
@@ -176,6 +187,7 @@ jobs:
       - name: Job Summary (kb 크기·예산·E2E 타이밍)
         if: always()
         run: |
+          cat build/health.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
           cat build/report.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
           [ -f build/e2e_timing.json ] && { echo; echo '### E2E 타이밍'; echo '```'; cat build/e2e_timing.json; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
 
@@ -193,3 +205,14 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # 리포트에는 있는데 허브가 못 읽는 데이터가 며칠 이어지면 워크플로를 실패로 끝내 메일이 가게 한다.
+  # (2026-07~12 에 수급·일정이 다섯 달 넘게 비어 있었는데도 빌드는 매일 성공이었다.)
+  freshness:
+    needs: [build, deploy]
+    if: ${{ always() && needs.build.outputs.health == 'fail' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::허브 데이터가 끊겼습니다 — build job 의 '데이터 끊김 검사' 로그와 Summary 를 확인하세요."
+          exit 1

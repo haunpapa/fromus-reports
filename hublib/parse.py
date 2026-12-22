@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """프롬어스 허브 빌더 — 리포트 HTML 파싱·정규화."""
 import datetime, os, re, sys
+from hublib.extract import headline_lines, parse_flow, parse_quiz, parse_tickers
 from hublib.config import ETF_BRANDS, SECTOR_THEME, STOCK_ALIASES, WEEKDAY_KR, _today_kst, is_market_label
 
 
@@ -151,6 +152,7 @@ def parse_report(path):
     rec = {**meta, "file": os.path.basename(path)}
 
     # 커버
+    rec["headline_lines"] = headline_lines(soup.select_one(".cover-title"))      # txt_tight 가 <br> 을 없애므로 먼저
     rec["headline"] = txt_tight(soup.select_one(".cover-title"))
     rec["subhead"] = txt(soup.select_one(".cover-sub"))
     cover_meta = []
@@ -268,6 +270,8 @@ def parse_report(path):
     rec["readings"], rec["glossary"] = readings, glossary
     rec["actions"], rec["strategy"], rec["next"] = actions, strategy, nexts
 
+    rec["flow"], rec["quiz"], rec["tickers"] = parse_flow(soup), parse_quiz(soup), parse_tickers(soup)
+
     # 인용구
     q = soup.select_one(".daily-quote, .weekly-quote")
     if q:
@@ -316,18 +320,17 @@ def split_stock_token(span):
 REPORT_RE = re.compile(r"(?:^\d{4}[-.]\d{2}[-.]\d{2}\.html$)|(?:^\d{4}-W\d{1,2}\.html$)"
                        r"|(?:프롬어스.*\d{4}[-.]\d{2}[-.]\d{2}.*\.html$)", re.I)
 
+SKIP_DIRS = {"node_modules", "tests", "_site", "build"}   # 견본 리포트·산출물 — 실데이터로 세면 안 된다
+
 def discover(src):
     found = []
-    for root, _dirs, files in os.walk(src):
-        # 산출물/숨김 폴더 제외
-        if any(seg in root for seg in (os.sep + ".git", os.sep + "node_modules")):
-            continue
+    for root, dirs, files in os.walk(src):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")]   # os.walk 규약: 제자리 수정이 곧 가지치기
         for fn in files:
-            base = os.path.basename(fn)
-            if base in ("hub.html", "index.html", "dashboard.html", "dashboard-glass.html"):
+            if fn in ("hub.html", "index.html", "dashboard.html", "dashboard-glass.html"):
                 continue
-            if base.startswith("report_"):
+            if fn.startswith("report_"):
                 continue
-            if REPORT_RE.match(base):
+            if REPORT_RE.match(fn):
                 found.append(os.path.join(root, fn))
     return sorted(found)

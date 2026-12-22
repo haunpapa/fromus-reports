@@ -2,20 +2,20 @@
 let vHorizon = 20;
 let vShowLow = false;
 let vCohort = 'core';          // 'core'=채팅 콜 · 'report'=리포트 수급 포착 (합산하지 않는다)
-const PRIMARY_H = ((D.verify&&D.verify.meta&&D.verify.meta.primary)||20);
 const vPct = x => x==null ? '—' : (x>0?'+':'')+x.toFixed(1)+'%p';
 
-/* 검증 탭 일단 숨김 (2026-08-23) — 리포트 수급 코호트 h20 판정이 5건뿐이라 공개 전 보류.
-   false 로 바꾸면 탭·#verify 딥링크·홈 '검증 탭 →' 링크가 한꺼번에 돌아온다. 데이터(D.verify)는 그대로 실린다. */
+/* 검증 화면 숨김 (2026-08-23 결정) — 리포트 수급 코호트 h20 판정이 5건뿐이라 공개 전 보류.
+   false 로 바꾸면 #verify 주소로 열린다. 데이터는 core 조각에 그대로 실린다. */
 const VERIFY_TAB_HIDDEN = true;
-function verifyOn(){ return !VERIFY_TAB_HIDDEN && !!(D.verify && D.verify.enabled); }
-function syncVerifyTab(){ $$('.tab[data-tab="verify"]').forEach(b=>{ b.style.display = verifyOn()?'':'none'; }); }
+function verifyOn(){ return !VERIFY_TAB_HIDDEN; }
+function renderVerifyView(){
+  $('#view-verify').innerHTML = loadingHtml;
+  return loadChunk('core').then(core => { D.verify = (core || {}).verify; if(D.verify && D.verify.enabled) renderVerify(); else $('#view-verify').innerHTML = '<div class="empty"><p>검증 데이터가 없습니다.</p></div>'; });
+}
 
 function vData(){ return (vCohort==='report' && D.verify && D.verify.report && D.verify.report.enabled) ? D.verify.report : D.verify; }
 function renderVerify(){
   const host=$('#view-verify'); if(!host) return;
-  syncVerifyTab();
-  if(!verifyOn()){ host.innerHTML=''; return; }
   const hasRep=!!(D.verify.report&&D.verify.report.enabled);
   if(!hasRep) vCohort='core';
   const V=vData(), m=V.meta||{}, key='h'+vHorizon, s=(V.summary||{})[key]||{};
@@ -68,7 +68,7 @@ function drawHistogram(cv, values){
 function drawThemes(){
   const key='h'+vHorizon, rows=(D.verify.themes||[]), host=$('#vThemes'); if(!host) return;
   host.innerHTML = rows.length ? rows.map(t=>{ const h=t[key]||{};
-    return `<div class="v-row"><div class="v-row-head" data-go="sectors" data-sector="${esc(t.theme)}"><span class="v-name">${esc(t.theme)}</span>
+    return `<div class="v-row"><div class="v-row-head"><span class="v-name">${esc(t.theme)}</span>
       <span class="v-mini">${t.calls}콜</span><span class="v-mini">${h.judged?`${h.hit}/${h.judged}`:'판정 전'}</span>
       <span class="v-hr">${h.hit_rate==null?'—':h.hit_rate.toFixed(0)+'%'}</span><span class="v-ex">${vPct(h.median_excess!=null?h.median_excess:h.avg_excess)}</span></div></div>`; }).join('')
     : '<div class="v-mini">테마 집계 없음</div>';
@@ -122,14 +122,3 @@ function vCallRows(name, calls){
       ${badge} <span style="color:var(--text-3)">${who}</span> ${snip}</div>`;
   }).join('') || '<div class="v-mini">표시할 콜이 없다.</div>';
 }
-
-const VMAP=(()=>{const m={};((D.verify&&D.verify.stocks)||[]).forEach(s=>m[s.name]=s);return m;})();
-function verifyChip(name){
-  const st=VMAP[name]; if(!st) return '';
-  // 표본 부족 종목은 적중률을 아예 노출하지 않는다 — 2콜짜리 100%가 신뢰 근거로 읽히면 안 된다
-  if(st.low_sample) return `<span class="pill" style="background:var(--surface-2,#f3f0ea);color:var(--text-3)">✅ ${st.calls}콜</span>`;
-  const h=st['h'+PRIMARY_H]||{};
-  if(!h.judged) return '';
-  return `<span class="pill" style="background:#e8f6ec;color:#16a34a" title="${h.hit}/${h.judged} 적중 · 평균 초과 ${vPct(h.avg_excess)}">✅ ${h.hit}/${h.judged} · ${vPct(h.avg_excess)}</span>`;
-}
-

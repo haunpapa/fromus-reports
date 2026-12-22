@@ -20,6 +20,7 @@ hub.app.*.js
 version.json
 feed.json
 build/report.md
+build/health.md
 build/e2e_timing.json
 
 # OMC 휘발성 런타임 상태 (세션마다 변경 → 추적 제외)
