@@ -318,7 +318,8 @@ def test_verify_screen_still_works_when_unhidden(page, site_url):
 def test_quote_labels_say_what_the_price_is(page, site_url):
     """장중 값을 종가라고 적지 않고, ETF 는 자기 날짜를 적고, 못 읽은 등락률은 0% 로 꾸미지 않는다"""
     quotes = {"asof": {"date": "2026-12-21", "intraday": False}, "listed": 2, "kr": {STOCK: [178900, -3.61], "등락모름": [5000, None]},
-              "etf_asof": {"date": "2026-12-22", "intraday": True}, "etf": {"KODEX 200": [80160, -2.73]}, "us": {}}
+              "etf_asof": {"date": "2026-12-22", "intraday": True}, "etf": {"KODEX 200": [80160, -2.73]},
+              "us": {"엔비디아": [135.68, -4.07, "2026-12-22", "$", True], "애플": [210, 1, "2026-12-22", "$", True], "키옥시아": [9296, -3.4, "2026-12-22", "¥", False]}}
     without_sw(page)
     page.route("**/kb.quotes.*", lambda route: route.fulfill(json=quotes))
     boot(page, site_url)
@@ -329,6 +330,9 @@ def test_quote_labels_say_what_the_price_is(page, site_url):
     assert shown(STOCK).endswith("12월 21일 종가") and "3.61%" in shown(STOCK)
     assert shown("KODEX 200").endswith("12월 22일 장중")
     assert "%" not in shown("등락모름")
+    assert shown("엔비디아").endswith("12월 22일 장중") and shown("키옥시아").endswith("12월 22일 종가")
+    assert page.evaluate("quoteNote()") == "시세는 국내 12월 21일 종가, 해외 12월 22일 장중 기준입니다."
+    assert page.evaluate("[quoteOf('엔비디아').usual, quoteOf('키옥시아').usual]") == [True, False], "대표 기준과 다른 종목만 따로 적는다"
     page.evaluate("QUOTES = {...QUOTES, asof: {date: '2026-12-21', intraday: null}}")
     page.evaluate("location.hash = '#mine'")
     assert shown(STOCK).endswith("12월 21일")
@@ -336,4 +340,15 @@ def test_quote_labels_say_what_the_price_is(page, site_url):
     page.evaluate("location.hash = '#mine'")
     page.fill("#addStock", "KODEX")
     assert "KODEX 200" in page.inner_text("#suggest")
-    assert page.evaluate("quoteNote()") == "국내 시세는 기준일을 확인하지 못했습니다."
+    assert page.evaluate("quoteNote()") == "시세는 해외 12월 22일 장중 기준입니다. 국내 시세는 기준일을 확인하지 못했습니다."
+
+
+def test_quote_date_is_shown_before_any_stock_is_saved(page, site_url):
+    without_sw(page)
+    boot(page, site_url)
+    page.evaluate("location.hash = '#mine'")
+    page.wait_for_function("QUOTES && document.querySelector('#popular .row')")
+    note = page.evaluate("quoteNote()")
+    assert note and note in page.inner_text("#popular"), "담은 종목이 없어도 며칠 자 시세인지 보인다"
+    page.click("#popular .star")
+    assert page.inner_text("#view-mine").count(note) == 1, "담으면 담은 종목 위에 한 번만 적는다"

@@ -45,19 +45,20 @@ const resolveStock = raw => { const key = norm(raw); return ALIASES.get(key) || 
 /* ── 시세 ── 표에 없으면 리포트에 적힌 등락으로 대신한다. usual 이 거짓이면 목록에서 그 줄만 기준일을 따로 적는다 */
 let QUOTES = null;
 const loadQuotes = () => loadChunk('quotes').then(q => { QUOTES = q; return q; }).catch(() => null);
-/* 해외 시세의 대표 기준일 — 가장 많은 종목이 가진 날짜. 비트코인·일본 종목은 하루 어긋날 수 있다 */
-function usDay(){
-  const tally = Object.values((QUOTES && QUOTES.us) || {}).reduce((acc, v) => ({...acc, [v[2]]: (acc[v[2]] || 0) + 1}), {});
-  return Object.keys(tally).sort((a, b) => tally[b] - tally[a])[0] || '';
-}
 /* intraday 가 null 이면 마감 값인지 확인하지 못한 것 — 날짜만 적는다 */
 const closeLabel = asof => asof.date ? fmtDate(asof.date) + (asof.intraday == null ? '' : asof.intraday ? ' 장중' : ' 종가') : '기준일을 확인하지 못한 시세';
+const usAsof = v => closeLabel({date: v[2], intraday: v[4]});
+/* 해외 시세의 대표 기준일 — 가장 많은 종목이 가진 것. 비트코인·일본 종목·선물은 다를 수 있다 */
+function usLabel(){
+  const tally = Object.values((QUOTES && QUOTES.us) || {}).map(usAsof).reduce((acc, k) => ({...acc, [k]: (acc[k] || 0) + 1}), {});
+  return Object.keys(tally).sort((a, b) => tally[b] - tally[a])[0] || '';
+}
 const wonQuote = (v, asof) => ({price: v[0].toLocaleString('ko-KR') + '원', pct: v[1], asof: closeLabel(asof), usual: closeLabel(asof) === closeLabel(QUOTES.asof)});
 function quoteOf(name){
   const kr = QUOTES && own(QUOTES.kr, name), etf = QUOTES && own(QUOTES.etf, name), us = QUOTES && own(QUOTES.us, name);
   if(kr) return wonQuote(kr, QUOTES.asof);
   if(etf) return wonQuote(etf, QUOTES.etf_asof);
-  if(us) return {price: us[3] + us[0].toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}), pct: us[1], asof: `${fmtDate(us[2])} 종가`, usual: us[2] === usDay()};
+  if(us) return {price: us[3] + us[0].toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}), pct: us[1], asof: usAsof(us), usual: usAsof(us) === usLabel()};
   const p = (STOCKS.get(name) || {}).p;
   return p ? {price: '', pct: p[0], asof: `${fmtDate(p[1])} 리포트`, usual: false} : null;
 }
@@ -65,6 +66,6 @@ const quoteHtml = q => q ? `${q.price ? `<span class="q-price">${esc(q.price)}</
 /* 목록 위에 한 번만 적는 기준일. 국내 날짜를 모르면 모른다고 적는다 */
 function quoteNote(){
   if(!QUOTES) return '';
-  const known = [QUOTES.asof.date ? `국내 ${closeLabel(QUOTES.asof)}` : '', usDay() ? `해외 ${fmtDate(usDay())} 종가` : ''].filter(Boolean);
+  const known = [QUOTES.asof.date ? `국내 ${closeLabel(QUOTES.asof)}` : '', usLabel() ? `해외 ${usLabel()}` : ''].filter(Boolean);
   return [known.length ? `시세는 ${known.join(', ')} 기준입니다.` : '', !QUOTES.asof.date && Object.keys(QUOTES.kr).length ? '국내 시세는 기준일을 확인하지 못했습니다.' : ''].filter(Boolean).join(' ');
 }
