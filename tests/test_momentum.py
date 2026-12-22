@@ -51,3 +51,16 @@ def test_ticker_only_stocks_do_not_crowd_out_candidates(monkeypatch):
     stocks = [{"name": "엔비디아", "count": 19, "ticker_count": 19}, {"name": "삼성물산", "count": 2, "ticker_count": 0}]
     mm.enrich_market_momentum({"stocks": stocks, "sectors": []}, {})
     assert "market_momentum" in stocks[1] and "market_momentum" not in stocks[0]
+
+
+def test_market_comparison_uses_the_same_day():
+    """밤에는 지수가 하루 늦다 — 종목의 12/22 등락에서 코스피의 12/21 등락을 빼면 멀쩡한 종목이 '냉각'이 된다."""
+    from hublib.momentum import _snapshot_market_momentum
+    kospi = [{"date": "2026-12-18", "value": 5150.0}, {"date": "2026-12-21", "value": 5290.0}]
+    meta = {"code": "005930", "market": "KOSPI", "change_1d": -3.61, "amount_percentile": 100, "date": "2026-12-22"}
+    late = _snapshot_market_momentum("삼성전자", meta, {"코스피": kospi})
+    assert "대비" not in late["reason"] and late["relative_5d"] == 0
+    same = _snapshot_market_momentum("삼성전자", meta, {"코스피": [*kospi, {"date": "2026-12-22", "value": 5173.4}]})
+    assert "코스피 대비 -1.4%p" in same["reason"]
+    ahead = _snapshot_market_momentum("삼성전자", {**meta, "date": "2026-12-21", "change_1d": 4.21}, {"코스피": [*kospi, {"date": "2026-12-22", "value": 5173.4}]})
+    assert "코스피 대비 +1.5%p" in ahead["reason"], "아침에는 지수가 하루 앞선다"

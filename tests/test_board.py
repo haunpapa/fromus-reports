@@ -36,7 +36,8 @@ def _daily(rid, flow=-4210, **kw):
 
 
 DAYS = ("2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21")
-QUOTES = {"asof": {"date": "2026-12-21", "intraday": False}, "kr": {"현대차": [300000, 15.2]}, "listed": 1, "us": {"애플": [342.0, 1.2, "2026-12-21", "$"]}}
+QUOTES = {"asof": {"date": "2026-12-21", "intraday": False}, "kr": {"현대차": [300000, 15.2]}, "listed": 1,
+          "etf_asof": {"date": "2026-12-21", "intraday": False}, "etf": {}, "us": {"애플": [342.0, 1.2, "2026-12-21", "$"]}}
 
 
 def _board(reports=None, **kw):
@@ -155,6 +156,15 @@ def test_health_reports_parse_errors_and_stale_quotes():
     assert _levels(_board(quotes={**QUOTES, "kr": {}}))["quotes"] == "warn"
     old = {**QUOTES, "asof": {"date": "2026-12-17", "intraday": False}}
     assert _levels(_board(quotes=old))["quotes"] == "warn"
+
+
+def test_health_fails_when_change_rates_are_unreadable():
+    """2026-12: 원본의 항목 이름이 바뀌어 전 종목이 0.00% 로 나갔는데 빌드는 아무 말이 없었다"""
+    many = {f"종목{i}": [1000, None] for i in range(9)}
+    assert _levels(_board(quotes={**QUOTES, "kr": {**many, "현대차": [300000, 15.2]}, "listed": 10}))["quotes_pct"] == "fail"
+    zeros = {n: [1000, 0] for n in many}
+    assert _levels(_board(quotes={**QUOTES, "kr": zeros, "listed": 9}))["quotes_pct"] == "fail", "모두 0% 인 날도 읽지 못한 것이다"
+    assert "quotes_pct" not in _levels(_board())
 
 
 def test_health_warns_when_no_report_for_days():
