@@ -14,7 +14,7 @@ def _kb():
         "stance": [{"date": "2026-10-06", "headline": "H", "quote": "Q", "points": ["p1"]}],
         "sentiment": [{"date": "2026-10-06", "score": 10}],
         "events": [], "sectors": [],
-        "stocks": [{"name": "삼성전자", "count": 9, "mentions": [{"date": "2026-10-06", "label": "기관 순매수", "note": "n1"}]}],
+        "stocks": [{"name": "삼성전자", "count": 9, "mentions": [{"date": "2026-10-06", "label": "기관 순매수", "note": "삼성전자 n1"}]}],
         "chat": {"news": [{"title": "반도체 급등", "url": "https://x/1"}]},
     }
 

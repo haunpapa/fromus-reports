@@ -54,6 +54,7 @@ reports/daily·weekly/*.html (수동 작성·커밋)
 | `hublib/verify.py` | 채팅 콜 추출·판정·집계 + 가격 수집(8워커 병렬)/증분 캐시 |
 | `hublib/whatsnew.py` | 전일 빌드 대비 "오늘 달라진 것" |
 | `hublib/ai_summary.py` | AI 요약(위클리·데일리 3줄·종목 사유·뉴스 neutral 플래그) + 증분 캐시·실패 센티널 |
+| `hublib/evidence.py` | 종목 사유의 근거 고르기 — 카드에 함께 묶였을 뿐 설명에 이름이 안 나오는 종목은 AI 에 묻지 않고, 화면에도 이유를 싣지 않는다 |
 | `hublib/ai_prompts.py` | AI 프롬프트 문구 (로직 diff 와 분리) |
 | `hublib/schema.py` | knowledge_base 최소 스키마 검사 — 셸이 빈 화면으로 죽는 키 누락을 빌드에서 잡는다 |
 | `hublib/split.py` | render 출력 분할 — 조각 이름과 내용, AI 요약 붙이기 (순수 함수) |

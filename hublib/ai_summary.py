@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from hublib.ai_prompts import DAILY_PROMPT, NEWS_PROMPT, STOCK_PROMPT, WEEKLY_PROMPT
 from hublib.config import _fmt_kst, talk_count, talk_mentions
+from hublib.evidence import NameFinder, direct_mentions, excerpt
 
 WINDOW_DAYS = 7
 STOCK_JOBS_PER_RUN = 30
@@ -108,23 +109,25 @@ def _day(m):
     return m.get("sort_date") or m.get("date") or ""
 
 
-def stock_jobs(kb, cache, limit=STOCK_JOBS_PER_RUN):
-    """언급 많은 순으로, (종목, 최근 언급일) 키가 캐시에 없는 종목만 limit 개. 등락률만 있는 티커 멘션은 이유의 근거가 못 되므로 뺀다."""
-    jobs = []
-    for s in sorted(kb.get("stocks") or [], key=lambda x: (-talk_count(x), x.get("name") or "")):
-        ms = talk_mentions(s)
+def stock_evidence(kb):
+    """언급 많은 순으로 [{name, key, as_of, ctx}] — 그 종목 이름이 실제로 나온 기록이 있는 종목만.
+    as_of 는 그런 기록의 최근 날짜다. 이유를 만들 때와 캐시에서 다시 읽을 때 모두 이 목록을 써야 키가 맞는다."""
+    stocks = kb.get("stocks") or []
+    finder = NameFinder([s["name"] for s in stocks])
+    out = []
+    for s in sorted(stocks, key=lambda x: (-talk_count(x), x.get("name") or "")):
+        ms = sorted(direct_mentions(s, finder), key=_day, reverse=True)
         if not ms:
             continue
-        last = max(_day(m) for m in ms)
-        key = f"stock:{s['name']}:{last}"
-        if _usable(cache.get(key)):
-            continue
-        ctx = [{"date": m.get("date"), "label": m.get("label") or m.get("theme") or "", "note": (m.get("note") or "")[:160]}
-               for m in sorted(ms, key=_day, reverse=True)[:6]]
-        jobs.append({"name": s["name"], "key": key, "as_of": last, "ctx": ctx})
-        if len(jobs) >= limit:
-            break
-    return jobs
+        ctx = [{"date": m.get("date"), "label": m.get("label") or m.get("theme") or "", "note": excerpt(s["name"], m.get("note") or "", finder)}
+               for m in ms[:6]]
+        out.append({"name": s["name"], "key": f"stock:{s['name']}:{_day(ms[0])}", "as_of": _day(ms[0]), "ctx": ctx})
+    return out
+
+
+def stock_jobs(kb, cache, limit=STOCK_JOBS_PER_RUN, evidence=None):
+    """직접 근거가 있는 종목 가운데 (종목, 최근 언급일) 키가 캐시에 없는 것만 limit 개. evidence 는 이미 구한 목록(재계산 방지)."""
+    return [e for e in (stock_evidence(kb) if evidence is None else evidence) if not _usable(cache.get(e["key"]))][:limit]
 
 
 def news_batches(kb, cache, batch=NEWS_BATCH, max_batches=NEWS_MAX_BATCHES):
@@ -211,19 +214,14 @@ def _run_daily(kb, cache, call, to):
 
 def _run_stock_reasons(kb, cache, call):
     def one(job):
-        return job["name"], _cached_or_call(cache, job["key"], STOCK_PROMPT.format(name=job["name"], ctx=_j(job["ctx"])), call, STOCK_MAX_TOKENS,
-                                            lambda d, j=job: {"text": d["text"], "as_of": j["as_of"]} if isinstance(d, dict) and d.get("text") else None)
+        return _cached_or_call(cache, job["key"], STOCK_PROMPT.format(name=job["name"], ctx=_j(job["ctx"])), call, STOCK_MAX_TOKENS,
+                               lambda d: {"text": d["text"], "as_of": job["as_of"]} if isinstance(d, dict) and d.get("text") else None)
 
+    evidence = stock_evidence(kb)
     with ThreadPoolExecutor(max_workers=AI_WORKERS) as ex:
-        reasons = {name: r for name, r in ex.map(one, stock_jobs(kb, cache)) if r}
-    for s in kb.get("stocks") or []:          # 이번에 새로 만들지 않았어도 캐시에 있는 최신 것은 싣는다
-        ms = talk_mentions(s)                 # stock_jobs 와 같은 기준이어야 캐시 키가 맞는다
-        if ms and s["name"] not in reasons:
-            hit = cache.get(f"stock:{s['name']}:{max(_day(m) for m in ms)}")
-            if _usable(hit):
-                reasons[s["name"]] = hit
-    return reasons
-
+        list(ex.map(one, stock_jobs(kb, cache, evidence=evidence)))
+    # 이번에 만든 것과 전에 만들어 둔 것을 함께 싣는다 — 근거 목록에 없는 종목의 옛 문장은 캐시에 있어도 나가지 않는다
+    return {e["name"]: cache.get(e["key"]) for e in evidence if _usable(cache.get(e["key"]))}
 
 
 def _news_batch_requests(todo, model, chunk_size=NEWS_BATCH, effort=None):

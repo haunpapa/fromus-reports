@@ -13,8 +13,8 @@ def _kb():
         "stance": [{"date": "2026-08-22", "headline": "H", "quote": "Q", "points": ["p1"]}],
         "sentiment": [{"date": "2026-08-22", "score": 10}],
         "events": [], "sectors": [{"theme": "반도체·메모리", "mentions": [{"date": "2026-08-22"}]}],
-        "stocks": [{"name": "삼성전자", "count": 9, "mentions": [{"date": "2026-08-22", "label": "기관 순매수", "note": "n1"}]},
-                   {"name": "기아", "count": 2, "mentions": [{"date": "2026-07-01", "label": "자동차", "note": "n2"}]}],
+        "stocks": [{"name": "삼성전자", "count": 9, "mentions": [{"date": "2026-08-22", "label": "기관 순매수", "note": "삼성전자 n1"}]},
+                   {"name": "기아", "count": 2, "mentions": [{"date": "2026-07-01", "label": "자동차", "note": "기아 n2"}]}],
         "chat": {"news": [{"title": "반도체 급등", "url": "https://x/1"}, {"title": "맛집 추천", "url": "https://x/2"}]},
     }
 
@@ -47,7 +47,7 @@ def test_stock_jobs_ignore_ticker_only_mentions():
     """오버뷰 티커에는 등락률만 있고 '왜 언급됐나'의 근거가 없다 — 하루 한도와 순위를 차지하지 않게 한다."""
     from hublib.ai_summary import AiCache, stock_jobs
     tick = {"date": "2026-12-22", "source": "티커", "label": "오버뷰 티커", "note": "엔비디아(21일) +0.16%"}
-    card = {"date": "2026-12-18", "source": "테마", "label": "전력", "note": "수주 소식"}
+    card = {"date": "2026-12-18", "source": "테마", "label": "전력", "note": "LS일렉트릭·삼성전자 수주 소식"}
     kb = {"stocks": [{"name": "엔비디아", "count": 5, "ticker_count": 5, "mentions": [tick] * 5},
                      {"name": "삼성전자", "count": 4, "ticker_count": 3, "mentions": [card, tick, tick, tick]},
                      {"name": "LS일렉트릭", "count": 2, "ticker_count": 0, "mentions": [card, card]}]}
@@ -56,7 +56,7 @@ def test_stock_jobs_ignore_ticker_only_mentions():
 
 
 def _ticker_kb():
-    card = {"date": "2026-12-21", "sort_date": "2026-12-21", "source": "테마", "label": "반도체", "note": "HBM 증설"}
+    card = {"date": "2026-12-21", "sort_date": "2026-12-21", "source": "테마", "label": "반도체", "note": "삼성전자 HBM 증설"}
     tick = {"date": "2026-12-22", "sort_date": "2026-12-22", "source": "티커", "label": "오버뷰 티커", "note": "−1.2%"}
     return {"build": {"to": "2026-12-22"}, "stocks": [{"name": "삼성전자", "count": 2, "ticker_count": 1, "mentions": [card, tick]},
                                                       {"name": "엔비디아", "count": 2, "ticker_count": 2, "mentions": [tick, tick]}]}
@@ -69,6 +69,49 @@ def test_stock_reason_survives_next_build_when_ticker_is_newer(tmp_path):
     call = lambda *a, **k: '{"text": "HBM 증설로 언급"}'
     first = _run_stock_reasons(_ticker_kb(), cache, call)
     assert list(first) == ["삼성전자"] and _run_stock_reasons(_ticker_kb(), cache, call) == first
+
+
+def _shared_card_kb():
+    """SK스퀘어는 11월에만 자기 이야기가 있고 12월 카드에는 이름만 함께 묶였다. 셀트리온은 자기 이야기가 없다."""
+    semi = {"date": "2026-12-22", "sort_date": "2026-12-22", "source": "테마", "label": "반도체", "note": "삼성전자와 SK하이닉스가 내렸어요."}
+    own = {"date": "2026-11-23", "sort_date": "2026-11-23", "source": "테마", "label": "앤트로픽 지분", "note": "SK스퀘어는 강보합이었습니다."}
+    bio = {"date": "2026-12-16", "sort_date": "2026-12-16", "source": "테마", "label": "제약 · 바이오", "note": "삼성바이오로직스는 약세였어요."}
+    return {"build": {"to": "2026-12-22"}, "stocks": [{"name": "SK하이닉스", "count": 9, "mentions": [semi]},
+                                                      {"name": "SK스퀘어", "count": 8, "mentions": [own, semi]},
+                                                      {"name": "셀트리온", "count": 7, "mentions": [bio]}]}
+
+
+def test_stock_jobs_use_only_mentions_that_name_the_stock():
+    from hublib.ai_summary import AiCache, stock_jobs
+    jobs = stock_jobs(_shared_card_kb(), AiCache(path="/nonexistent/x.json"))
+    assert [(j["name"], j["key"], j["as_of"], len(j["ctx"])) for j in jobs] == [
+        ("SK하이닉스", "stock:SK하이닉스:2026-12-22", "2026-12-22", 1), ("SK스퀘어", "stock:SK스퀘어:2026-11-23", "2026-11-23", 1)]
+
+
+def test_stock_context_reaches_the_name_when_it_comes_late():
+    from hublib.ai_summary import AiCache, stock_jobs
+    note = "연료전지 도입 계획이 나왔어요. " * 10 + "코세스는 셀 장비를 맡았습니다."
+    kb = {"stocks": [{"name": "코세스", "count": 1, "mentions": [{"date": "2026-12-01", "source": "테마", "label": "연료전지", "note": note}]}]}
+    assert "코세스는 셀 장비" in stock_jobs(kb, AiCache(path="/nonexistent/x.json"))[0]["ctx"][0]["note"]
+
+
+def test_stock_without_evidence_does_not_take_a_daily_slot():
+    from hublib.ai_summary import AiCache, stock_jobs
+    kb = _shared_card_kb()
+    kb = {**kb, "stocks": list(reversed(kb["stocks"][1:])) + kb["stocks"][:1]}
+    kb = {**kb, "stocks": [{**s, "count": 99} if s["name"] == "셀트리온" else s for s in kb["stocks"]]}
+    assert [j["name"] for j in stock_jobs(kb, AiCache(path="/nonexistent/x.json"), limit=2)] == ["SK하이닉스", "SK스퀘어"]
+
+
+def test_cached_reason_without_evidence_is_no_longer_shown():
+    """이미 캐시에 있는 '직접 언급은 없어요' 문장도 다음 빌드부터 화면에 나가지 않는다."""
+    from hublib.ai_summary import AiCache, _run_stock_reasons
+    cache = AiCache(path="/nonexistent/x.json")
+    cache.put("stock:셀트리온:2026-12-16", {"text": "셀트리온 직접 언급은 없고 업종 흐름만", "as_of": "2026-12-16"})
+    cache.put("stock:SK스퀘어:2026-12-22", {"text": "SK스퀘어 직접 언급은 없어요", "as_of": "2026-12-22"})
+    cache.put("stock:SK하이닉스:2026-12-22", {"text": "주가 등락", "as_of": "2026-12-22"})
+    out = _run_stock_reasons(_shared_card_kb(), cache, lambda p, m: '{"text": "지분 이야기로 언급"}')
+    assert out == {"SK하이닉스": {"text": "주가 등락", "as_of": "2026-12-22"}, "SK스퀘어": {"text": "지분 이야기로 언급", "as_of": "2026-11-23"}}
 
 
 def test_weekly_hot_stocks_ignore_ticker_mentions():
@@ -209,7 +252,7 @@ def test_stock_jobs_retries_key_with_fail_sentinel():
     from hublib.ai_summary import AiCache, stock_jobs, _FAIL_KEY
     cache = AiCache(path="/nonexistent/skip-load.json")
     kb = {"stocks": [{"name": "삼성전자", "count": 3,
-                      "mentions": [{"date": "2026-09-01", "label": "l", "note": "n"}]}]}
+                      "mentions": [{"date": "2026-09-01", "label": "l", "note": "삼성전자 n"}]}]}
     cache.put("stock:삼성전자:2026-09-01", {_FAIL_KEY: {"n": 1, "at": "2026-09-01"}})
     assert [j["name"] for j in stock_jobs(kb, cache)] == ["삼성전자"]
 
